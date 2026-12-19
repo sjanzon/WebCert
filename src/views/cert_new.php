@@ -88,7 +88,7 @@ $custom = !isset($presets[(int)$selected]) || $selected === 'custom';
         <button class="btn btn-primary"><?= $isCsr ? t('CSR signieren') : t('Zertifikat ausstellen') ?></button>
     </form>
 </div>
-<script>
+<script nonce="<?= csp_nonce() ?>">
     (() => {
         const select = document.getElementById('days');
         const custom = document.getElementById('custom-days');

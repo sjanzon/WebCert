@@ -3,17 +3,41 @@ declare(strict_types=1);
 
 define('DATA_DIR', getenv('WEBCERT_DATA') ?: dirname(__DIR__) . '/data');
 
-if (!ini_get('date.timezone')) {
-    date_default_timezone_set('Europe/Berlin');
+// Ab PHP 8.2 meldet ini_get() ohne eigene Einstellung "UTC" statt eines leeren Werts
+if (in_array(ini_get('date.timezone'), [false, '', 'UTC'], true)) {
+    @date_default_timezone_set(getenv('TZ') ?: 'Europe/Berlin') || date_default_timezone_set('Europe/Berlin');
 }
 
 require __DIR__ . '/CertificateAuthority.php';
+
+// Formularfelder und URL-Parameter sind immer einfache Texte; Arrays (a[]=x) verwerfen
+$_GET = array_filter($_GET, 'is_string');
+$_POST = array_filter($_POST, 'is_string');
+
+/** Auch hinter einem Reverse-Proxy erkennen. Der Header steuert nur Cookie-Flag und angezeigten Link. */
+function is_https(): bool
+{
+    return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || strtolower($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+}
+
+/** Zufallswert, mit dem die Content-Security-Policy die eigenen Inline-Skripte freigibt. */
+function csp_nonce(): string
+{
+    static $nonce = null;
+    return $nonce ??= bin2hex(random_bytes(16));
+}
+
+header("Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self' data:; script-src 'nonce-" . csp_nonce() . "'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+header('X-Frame-Options: DENY');
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: no-referrer');
 
 session_name('webcert');
 session_set_cookie_params([
     'httponly' => true,
     'samesite' => 'Strict',
-    'secure'   => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+    'secure'   => is_https(),
 ]);
 session_start();
 
@@ -95,7 +119,7 @@ if (isset($_GET['lang']) && is_string($_GET['lang']) && isset(languages()[$_GET[
         'expires'  => time() + 5 * 365 * 86400,
         'httponly' => true,
         'samesite' => 'Lax',
-        'secure'   => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+        'secure'   => is_https(),
     ]);
     $query = $_GET;
     unset($query['lang']);
@@ -219,6 +243,22 @@ function csrf_check(): void
     }
 }
 
+// ------------------------------------------------------------- Dateien
+
+/** Schreibt über eine temporäre Datei, damit bei Fehlern (z. B. Datenträger voll) nie halbe Dateien entstehen. */
+function write_file(string $file, string $content): void
+{
+    $tmp = "$file.tmp";
+    $ok = @file_put_contents($tmp, '') !== false
+        && (@chmod($tmp, 0600) || true)
+        && @file_put_contents($tmp, $content) === strlen($content)
+        && @rename($tmp, $file);
+    if (!$ok) {
+        @unlink($tmp);
+        throw new RuntimeException(t('Datei konnte nicht geschrieben werden: {file}. Bitte Schreibrechte und freien Speicherplatz prüfen.', ['file' => basename($file)]));
+    }
+}
+
 // ------------------------------------------------------------ Anmeldung
 
 function auth_file(): string
@@ -233,23 +273,45 @@ function auth_configured(): bool
 
 function auth_set_password(string $password): void
 {
-    file_put_contents(auth_file(), json_encode(['hash' => password_hash($password, PASSWORD_DEFAULT)]));
-    @chmod(auth_file(), 0600);
+    write_file(auth_file(), json_encode(['hash' => password_hash($password, PASSWORD_DEFAULT)]));
 }
 
 function auth_verify(string $password): bool
 {
+    // Anmeldeversuche nacheinander abarbeiten, sonst ließe sich die Wartezeit durch parallele Anfragen umgehen
+    $lock = @fopen(DATA_DIR . '/login.lock', 'c');
+    if ($lock) {
+        flock($lock, LOCK_EX);
+    }
+    $ok = password_verify($password, auth_hash());
+    if (!$ok) {
+        sleep(1);
+    }
+    if ($lock) {
+        fclose($lock);
+    }
+    return $ok;
+}
+
+function auth_hash(): string
+{
     $data = json_decode((string)@file_get_contents(auth_file()), true);
-    return is_array($data) && password_verify($password, $data['hash'] ?? '');
+    return is_array($data) ? (string)($data['hash'] ?? '') : '';
+}
+
+/** Bindet Sitzungen an das aktuelle Passwort: Wird es neu gesetzt, sind alle alten Sitzungen ungültig. */
+function session_marker(): string
+{
+    return hash('sha256', auth_hash());
 }
 
 function logged_in(): bool
 {
-    return !empty($_SESSION['user']);
+    return is_string($_SESSION['user'] ?? null) && hash_equals(session_marker(), $_SESSION['user']);
 }
 
 function login(): void
 {
     session_regenerate_id(true);
-    $_SESSION['user'] = true;
+    $_SESSION['user'] = session_marker();
 }

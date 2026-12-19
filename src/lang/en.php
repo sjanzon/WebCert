@@ -257,5 +257,15 @@ return [
         'Ungültige Domain in den Namensbeschränkungen: {entry}' => 'Invalid domain in the name constraints: {entry}',
         'Ungültige Zertifikats-ID.' => 'Invalid certificate ID.',
         'Datei konnte nicht gelesen werden: {file}' => 'Could not read file: {file}',
+
+        'Das CA-Zertifikat darf keine Zertifikate signieren (keyUsage keyCertSign fehlt).' => 'The CA certificate is not allowed to sign certificates (keyUsage keyCertSign is missing).',
+        'Die Daten dieses Zertifikats sind beschädigt (certs/{id}).' => 'The data of this certificate is damaged (certs/{id}).',
+        'Im Datenordner liegt bereits eine unvollständige CA (ca/ca.crt oder ca/ca.key). Bitte die fehlende Datei wiederherstellen oder den Rest von Hand entfernen.' => 'The data folder already contains an incomplete CA (ca/ca.crt or ca/ca.key). Please restore the missing file or remove the remaining one manually.',
+        'Hostnamen mit Umlauten oder Sonderzeichen bitte in Punycode-Schreibweise (xn--…) angeben: {entry}' => 'Please enter host names with non-ASCII characters in Punycode notation (xn--…): {entry}',
+        '„{value}“ ist durch die Namensbeschränkung der CA ausgeschlossen. Browser würden das Zertifikat ablehnen.' => '“{value}” is excluded by the name constraints of the CA. Browsers would reject the certificate.',
+        'Der Inhalt ist kein gültiges PEM (-----BEGIN … fehlt).' => 'The content is not valid PEM (-----BEGIN … is missing).',
+        'Der Schlüssel im CSR wird von Browsern nicht akzeptiert. Nötig ist RSA mit mindestens 2048 Bit oder ECDSA.' => 'Browsers do not accept the key in this CSR. RSA with at least 2048 bits or ECDSA is required.',
+        'Datei konnte nicht geschrieben werden: {file}. Bitte Schreibrechte und freien Speicherplatz prüfen.' => 'Could not write file: {file}. Please check write permissions and free disk space.',
+        'Beschädigte Einträge im Datenordner (certs/…), die nicht angezeigt werden können: {ids}' => 'Damaged entries in the data folder (certs/…) that cannot be displayed: {ids}',
     ],
 ];

@@ -12,6 +12,8 @@ WebCert creates a private certificate authority (CA) and uses it to issue TLS ce
 
 Plain PHP with the `openssl` extension, no database, no Composer, no other dependencies. Interface in German and English.
 
+![Overview with root CA and issued certificates](docs/screenshots/dashboard-en.png)
+
 ---
 
 ## Contents
@@ -132,6 +134,8 @@ webcert.lan {
 }
 ```
 
+The proxy must set the `X-Forwarded-Proto` header so that WebCert detects HTTPS (secure session cookie, correct download link). Caddy and Traefik do this on their own; for nginx, add `proxy_set_header X-Forwarded-Proto $scheme;` and `proxy_set_header Host $host;` to the `location` block.
+
 ## Manual installation
 
 ### Requirements
@@ -231,6 +235,8 @@ http://<webcert-address>/?a=ca-download
 
 When installing, compare the SHA-256 fingerprint shown with the value in WebCert.
 
+![Root CA page with fingerprint and installation instructions](docs/screenshots/ca-en.png)
+
 ### 4. Issue a certificate
 
 Under **Issue**:
@@ -239,6 +245,8 @@ Under **Issue**:
 - **Additional hostnames / IP addresses**, one per line, e.g. `nas`, `*.nas.lan`, `192.168.1.10`. Enter every name the device is accessed by – including the IP address if you access it by IP.
 - **Validity**: default 825 days (maximum for Apple devices, see [below](#notes-on-validity-periods))
 - Optional: also for **client authentication** (VPN, mTLS)
+
+<img src="docs/screenshots/issue-en.png" alt="Form for issuing a certificate" width="560">
 
 WebCert generates the key and certificate. The following downloads are then available:
 
@@ -250,9 +258,11 @@ WebCert generates the key and certificate. The following downloads are then avai
 | `<name>-combined.pem` | Key + certificate + CA | HAProxy, Pi-hole/lighttpd, some routers |
 | `<name>.p12` | PKCS#12 with password | Windows/IIS, Synology, Java |
 
+![Certificate detail page with downloads](docs/screenshots/certificate-en.png)
+
 ### 5. Sign a CSR
 
-Some devices (routers, NAS, printers, Proxmox …) generate their private key themselves and only export a *certificate signing request*. Under **Sign CSR**, upload the CSR file or paste the PEM text and enter all hostnames/IP addresses. The private key never leaves the device.
+Some devices (routers, NAS, printers, Proxmox …) generate their private key themselves and only export a *certificate signing request*. Under **Sign CSR**, upload the CSR file or paste the PEM text and enter all hostnames/IP addresses. The private key never leaves the device. The key in the CSR must be RSA with at least 2048 bits or ECDSA; browsers do not accept others.
 
 ### 6. Renew and delete
 
@@ -270,13 +280,13 @@ Configuration is done via environment variables:
 |---|---|---|
 | `WEBCERT_DATA` | `data/` in the project (Docker: `/data`) | Storage location for CA, certificates and password hash |
 | `WEBCERT_LANG` | – | Default language (`de`, `en`) if none has been chosen in the browser yet |
-| `TZ` | `Europe/Berlin` | Time zone (Docker only; otherwise `date.timezone` in `php.ini`) |
+| `TZ` | `Europe/Berlin` | Time zone (a `date.timezone` value other than `UTC` in `php.ini` takes precedence) |
 
 The language is determined in this order: selection in the switcher → `WEBCERT_LANG` → browser language → German.
 
 **Adding more languages:** copy `src/lang/en.php` (e.g. to `src/lang/fr.php`), adjust `name` and the formats, and translate the texts. The language appears in the switcher automatically. Each key is the original German text; missing translations are shown in German.
 
-**Forgot your password?** Delete the `auth.json` file in the data folder – a new password is set on the next visit. The CA and certificates are kept.
+**Forgot your password?** Delete the `auth.json` file in the data folder – a new password is set on the next visit. The CA and certificates are kept, existing logins become invalid. Only delete the file while nobody else can reach WebCert: whoever opens the page first sets the new password.
 
 ## Data storage and backup
 

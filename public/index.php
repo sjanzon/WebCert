@@ -9,7 +9,13 @@ if ($isPost) {
     csrf_check();
 }
 
-$ca = new CertificateAuthority(DATA_DIR);
+try {
+    $ca = new CertificateAuthority(DATA_DIR);
+} catch (RuntimeException $e) {
+    // z. B. Bind-Mount, der nicht dem Webserver-Benutzer gehört
+    http_response_code(500);
+    render('message', ['title' => t('Fehler'), 'message' => $e->getMessage()]);
+}
 
 // Das CA-Zertifikat ist öffentlich (enthält nichts Geheimes) – so können Geräte es ohne Anmeldung laden.
 if ($action === 'ca-download') {
@@ -35,10 +41,14 @@ if (!auth_configured()) {
         } elseif ($password !== ($_POST['password2'] ?? '')) {
             $error = t('Die Passwörter stimmen nicht überein.');
         } else {
-            auth_set_password($password);
-            login();
-            flash('success', t('Passwort gespeichert. Als Nächstes erstellst du deine Root-CA.'));
-            redirect('ca-new');
+            try {
+                auth_set_password($password);
+                login();
+                flash('success', t('Passwort gespeichert. Als Nächstes erstellst du deine Root-CA.'));
+                redirect('ca-new');
+            } catch (RuntimeException $e) {
+                $error = $e->getMessage();
+            }
         }
     }
     render('setup', ['title' => t('Einrichtung'), 'error' => $error]);
@@ -57,7 +67,6 @@ if (!logged_in()) {
             login();
             redirect('dashboard');
         }
-        sleep(1);
         $error = t('Falsches Passwort.');
     }
     render('login', ['title' => t('Anmelden'), 'error' => $error]);
@@ -74,6 +83,7 @@ try {
                 'title' => t('Übersicht'),
                 'ca'    => $ca->hasCa() ? $ca->caInfo() : null,
                 'certs' => $ca->hasCa() ? $ca->all() : [],
+                'damaged' => $ca->damaged(),
             ]);
 
         case 'ca-new':

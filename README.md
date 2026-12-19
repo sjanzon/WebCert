@@ -12,6 +12,8 @@ WebCert erstellt eine private Zertifizierungsstelle (CA) und stellt damit TLS-Ze
 
 Reines PHP mit der `openssl`-Erweiterung, ohne Datenbank, ohne Composer, ohne weitere Abhängigkeiten. Oberfläche auf Deutsch und Englisch.
 
+![Übersicht mit Root-CA und ausgestellten Zertifikaten](docs/screenshots/dashboard-de.png)
+
 ---
 
 ## Inhalt
@@ -132,6 +134,8 @@ webcert.lan {
 }
 ```
 
+Der Proxy muss den Header `X-Forwarded-Proto` setzen, damit WebCert HTTPS erkennt (sicheres Sitzungs-Cookie, richtiger Download-Link). Caddy und Traefik tun das von selbst, bei nginx gehört `proxy_set_header X-Forwarded-Proto $scheme;` und `proxy_set_header Host $host;` in den `location`-Block.
+
 ## Manuelle Installation
 
 ### Voraussetzungen
@@ -231,6 +235,8 @@ http://<webcert-adresse>/?a=ca-download
 
 Vergleiche beim Installieren den angezeigten SHA-256-Fingerabdruck mit dem Wert in WebCert.
 
+![Root-CA-Seite mit Fingerabdruck und Installationsanleitung](docs/screenshots/ca-de.png)
+
 ### 4. Zertifikat ausstellen
 
 Unter **Ausstellen**:
@@ -239,6 +245,8 @@ Unter **Ausstellen**:
 - **Weitere Hostnamen / IP-Adressen**, eine pro Zeile, z. B. `nas`, `*.nas.lan`, `192.168.1.10`. Trage alle Namen ein, unter denen das Gerät aufgerufen wird – auch die IP-Adresse, wenn du per IP zugreifst.
 - **Laufzeit**: Standard 825 Tage (Maximum für Apple-Geräte, siehe [unten](#hinweise-zur-laufzeit))
 - Optional: zusätzlich für **Client-Authentifizierung** (VPN, mTLS)
+
+<img src="docs/screenshots/issue-de.png" alt="Formular zum Ausstellen eines Zertifikats" width="560">
 
 WebCert erzeugt Schlüssel und Zertifikat. Anschließend stehen diese Downloads bereit:
 
@@ -250,9 +258,11 @@ WebCert erzeugt Schlüssel und Zertifikat. Anschließend stehen diese Downloads 
 | `<name>-combined.pem` | Schlüssel + Zertifikat + CA | HAProxy, Pi-hole/lighttpd, manche Router |
 | `<name>.p12` | PKCS#12 mit Passwort | Windows/IIS, Synology, Java |
 
+![Detailseite eines Zertifikats mit Downloads](docs/screenshots/certificate-de.png)
+
 ### 5. CSR signieren
 
-Manche Geräte (Router, NAS, Drucker, Proxmox …) erzeugen ihren privaten Schlüssel selbst und exportieren nur einen *Certificate Signing Request*. Unter **CSR signieren** die CSR-Datei hochladen oder den PEM-Text einfügen und alle Hostnamen/IP-Adressen angeben. Der private Schlüssel verlässt das Gerät dabei nie.
+Manche Geräte (Router, NAS, Drucker, Proxmox …) erzeugen ihren privaten Schlüssel selbst und exportieren nur einen *Certificate Signing Request*. Unter **CSR signieren** die CSR-Datei hochladen oder den PEM-Text einfügen und alle Hostnamen/IP-Adressen angeben. Der private Schlüssel verlässt das Gerät dabei nie. Der Schlüssel im CSR muss RSA mit mindestens 2048 Bit oder ECDSA sein; andere akzeptieren Browser nicht.
 
 ### 6. Erneuern und Löschen
 
@@ -270,13 +280,13 @@ Die Konfiguration erfolgt über Umgebungsvariablen:
 |---|---|---|
 | `WEBCERT_DATA` | `data/` im Projekt (Docker: `/data`) | Speicherort für CA, Zertifikate und Passwort-Hash |
 | `WEBCERT_LANG` | – | Standardsprache (`de`, `en`), falls im Browser noch keine gewählt wurde |
-| `TZ` | `Europe/Berlin` | Zeitzone (nur Docker; sonst `date.timezone` in der `php.ini`) |
+| `TZ` | `Europe/Berlin` | Zeitzone (ein anderer Wert als `UTC` in `date.timezone` der `php.ini` hat Vorrang) |
 
 Die Sprache wird in dieser Reihenfolge bestimmt: Auswahl im Umschalter → `WEBCERT_LANG` → Browser-Sprache → Deutsch.
 
 **Weitere Sprachen hinzufügen:** `src/lang/en.php` kopieren (z. B. nach `src/lang/fr.php`), `name` und Formate anpassen und die Texte übersetzen. Die Sprache erscheint automatisch im Umschalter. Schlüssel ist jeweils der deutsche Originaltext; fehlende Übersetzungen werden auf Deutsch angezeigt.
 
-**Passwort vergessen?** Die Datei `auth.json` im Datenordner löschen – beim nächsten Aufruf wird ein neues Passwort festgelegt. CA und Zertifikate bleiben erhalten.
+**Passwort vergessen?** Die Datei `auth.json` im Datenordner löschen – beim nächsten Aufruf wird ein neues Passwort festgelegt. CA und Zertifikate bleiben erhalten, bestehende Anmeldungen werden ungültig. Lösche die Datei nur, wenn gerade niemand sonst auf WebCert zugreifen kann: Wer die Seite danach zuerst aufruft, legt das neue Passwort fest.
 
 ## Datenablage und Sicherung
 

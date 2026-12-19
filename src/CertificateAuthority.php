@@ -23,15 +23,18 @@ final class CertificateAuthority
 
     private array $tempFiles = [];
 
+    /** @var list<string> IDs der Einträge, die all() nicht lesen konnte */
+    private array $damaged = [];
+
     public function __construct(private readonly string $dir)
     {
         foreach ([$dir, "$dir/ca", "$dir/certs"] as $d) {
-            if (!is_dir($d) && !mkdir($d, 0700, true) && !is_dir($d)) {
+            if (!is_dir($d) && !@mkdir($d, 0700, true) && !is_dir($d)) {
                 throw new RuntimeException(t('Verzeichnis {dir} konnte nicht angelegt werden.', ['dir' => $d]));
             }
         }
         if (!is_file("$dir/.htaccess")) {
-            file_put_contents("$dir/.htaccess", "Require all denied\n");
+            @file_put_contents("$dir/.htaccess", "Require all denied\n");
         }
     }
 
@@ -117,13 +120,22 @@ final class CertificateAuthority
         if ($this->hasCa()) {
             throw new RuntimeException(t('Es existiert bereits eine CA.'));
         }
+        $this->assertPem($certPem);
+        $this->assertPem($keyPem);
         $this->clearErrors();
         $cert = openssl_x509_read($certPem);
         if ($cert === false) {
             throw $this->error(t('Das CA-Zertifikat ist ungültig'));
         }
-        if (!$this->describe($certPem)['isCa']) {
+        $info = $this->describe($certPem);
+        if (!$info['isCa']) {
             throw new RuntimeException(t('Das Zertifikat ist kein CA-Zertifikat (basicConstraints CA:TRUE fehlt).'));
+        }
+        if ($info['keyUsage'] !== null && !str_contains($info['keyUsage'], 'Certificate Sign')) {
+            throw new RuntimeException(t('Das CA-Zertifikat darf keine Zertifikate signieren (keyUsage keyCertSign fehlt).'));
+        }
+        if ($info['validTo'] < time()) {
+            throw new RuntimeException(t('Die CA ist abgelaufen.'));
         }
         if (str_contains($keyPem, 'ENCRYPTED') && $pass === '') {
             throw new RuntimeException(t('Der Schlüssel ist verschlüsselt – bitte Passphrase angeben.'));
@@ -141,8 +153,9 @@ final class CertificateAuthority
 
     public function deleteCa(): void
     {
-        foreach ($this->all() as $cert) {
-            $this->delete($cert['id']);
+        // Über die Verzeichnisse statt über all(), damit auch beschädigte Einträge verschwinden
+        foreach ($this->ids() as $id) {
+            $this->delete($id);
         }
         @unlink("$this->dir/ca/ca.crt");
         @unlink("$this->dir/ca/ca.key");
@@ -186,13 +199,18 @@ final class CertificateAuthority
     {
         $this->clearErrors();
         $csrPem = trim($csrPem);
+        $this->assertPem($csrPem);
         $subject = @openssl_csr_get_subject($csrPem, false);
         $pub = @openssl_csr_get_public_key($csrPem);
         if ($subject === false || $pub === false) {
             throw $this->error(t('Der CSR ist ungültig'));
         }
-        $cn = (string)($subject['commonName'] ?? '');
-        $sans = $this->collectSans($cn, (string)($o['sans'] ?? ''));
+        $this->assertKeyUsable($pub);
+        // Ein CSR kann mehrere CNs enthalten, dann liefert OpenSSL ein Array
+        $cns = array_values((array)($subject['commonName'] ?? []));
+        $cn = (string)($cns[0] ?? '');
+        $moreNames = array_filter(array_slice($cns, 1), fn($name) => $this->classifyName($name) !== null);
+        $sans = $this->collectSans($cn, implode("\n", [...$moreNames, (string)($o['sans'] ?? '')]));
         $requestedDays = (int)($o['days'] ?? self::APPLE_MAX_DAYS);
         $days = $this->clampDays($requestedDays);
         $this->assertPermitted($sans);
@@ -232,11 +250,22 @@ final class CertificateAuthority
     public function all(): array
     {
         $list = [];
-        foreach (glob("$this->dir/certs/*/meta.json") ?: [] as $file) {
-            $list[] = $this->get(basename(dirname($file)));
+        $this->damaged = [];
+        foreach ($this->ids() as $id) {
+            try {
+                $list[] = $this->get($id);
+            } catch (RuntimeException) {
+                $this->damaged[] = $id; // ein defekter Eintrag darf nicht die ganze Übersicht blockieren
+            }
         }
         usort($list, fn($a, $b) => $b['meta']['created'] <=> $a['meta']['created']);
         return $list;
+    }
+
+    /** @return list<string> IDs der beim letzten Aufruf von all() nicht lesbaren Einträge */
+    public function damaged(): array
+    {
+        return $this->damaged;
     }
 
     public function get(string $id): array
@@ -246,9 +275,13 @@ final class CertificateAuthority
             throw new RuntimeException(t('Zertifikat nicht gefunden.'));
         }
         $certPem = $this->read("$path/cert.pem");
+        $meta = json_decode($this->read("$path/meta.json"), true);
+        if (!is_array($meta)) {
+            throw new RuntimeException(t('Die Daten dieses Zertifikats sind beschädigt (certs/{id}).', ['id' => $id]));
+        }
         return [
             'id'      => $id,
-            'meta'    => json_decode($this->read("$path/meta.json"), true, flags: JSON_THROW_ON_ERROR),
+            'meta'    => $meta,
             'info'    => $this->describe($certPem),
             'certPem' => $certPem,
             'hasKey'  => is_file("$path/key.pem"),
@@ -295,9 +328,11 @@ final class CertificateAuthority
             throw new RuntimeException(t('Zertifikat konnte nicht gelesen werden.'));
         }
         $details = openssl_pkey_get_details(openssl_pkey_get_public($certPem));
-        $key = $details['type'] === OPENSSL_KEYTYPE_EC
-            ? 'ECDSA ' . ($details['ec']['curve_name'] ?? '')
-            : 'RSA ' . $details['bits'] . ' Bit';
+        $key = match ($details['type']) {
+            OPENSSL_KEYTYPE_EC  => 'ECDSA ' . ($details['ec']['curve_name'] ?? ''),
+            OPENSSL_KEYTYPE_RSA => 'RSA ' . $details['bits'] . ' Bit',
+            default             => $details['bits'] . ' Bit',
+        };
         $sans = isset($x['extensions']['subjectAltName'])
             ? array_map('trim', explode(',', $x['extensions']['subjectAltName']))
             : [];
@@ -313,6 +348,7 @@ final class CertificateAuthority
             'key'         => $key,
             'isCa'        => str_contains($x['extensions']['basicConstraints'] ?? '', 'CA:TRUE'),
             'constraints' => $x['extensions']['nameConstraints'] ?? null,
+            'keyUsage'    => $x['extensions']['keyUsage'] ?? null,
             'eku'         => $x['extensions']['extendedKeyUsage'] ?? null,
             'sha256'      => implode(':', str_split(strtoupper(openssl_x509_fingerprint($certPem, 'sha256')), 2)),
             'sha1'        => implode(':', str_split(strtoupper(openssl_x509_fingerprint($certPem, 'sha1')), 2)),
@@ -353,25 +389,41 @@ final class CertificateAuthority
     {
         $id = bin2hex(random_bytes(8));
         $path = $this->certDir($id);
-        mkdir($path, 0700, true);
-        file_put_contents("$path/cert.pem", $certPem);
-        if ($keyPem !== null) {
-            file_put_contents("$path/key.pem", $keyPem);
-            @chmod("$path/key.pem", 0600);
-        }
-        if ($csrPem !== null) {
-            file_put_contents("$path/csr.pem", $csrPem);
-        }
         $meta['created'] = time();
-        file_put_contents("$path/meta.json", json_encode($meta, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        try {
+            if (!@mkdir($path, 0700, true)) {
+                throw new RuntimeException(t('Verzeichnis {dir} konnte nicht angelegt werden.', ['dir' => $path]));
+            }
+            write_file("$path/cert.pem", $certPem);
+            if ($keyPem !== null) {
+                write_file("$path/key.pem", $keyPem);
+            }
+            if ($csrPem !== null) {
+                write_file("$path/csr.pem", $csrPem);
+            }
+            write_file("$path/meta.json", json_encode($meta, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE));
+        } catch (RuntimeException $e) {
+            $this->delete($id); // nichts Halbfertiges zurücklassen
+            throw $e;
+        }
         return $id;
     }
 
     private function storeCa(string $certPem, string $keyPem): void
     {
-        file_put_contents("$this->dir/ca/ca.crt", $certPem);
-        file_put_contents("$this->dir/ca/ca.key", $keyPem);
-        @chmod("$this->dir/ca/ca.key", 0600);
+        $crt = "$this->dir/ca/ca.crt";
+        $key = "$this->dir/ca/ca.key";
+        if (is_file($crt) || is_file($key)) {
+            // Fehlt nur eine der beiden Dateien, die andere auf keinen Fall überschreiben
+            throw new RuntimeException(t('Im Datenordner liegt bereits eine unvollständige CA (ca/ca.crt oder ca/ca.key). Bitte die fehlende Datei wiederherstellen oder den Rest von Hand entfernen.'));
+        }
+        write_file($key, $keyPem);
+        try {
+            write_file($crt, $certPem);
+        } catch (RuntimeException $e) {
+            @unlink($key);
+            throw $e;
+        }
     }
 
     private function caKey(string $pass): OpenSSLAsymmetricKey
@@ -459,7 +511,7 @@ final class CertificateAuthority
             }
         }
         foreach ($dn as $value) {
-            if (mb_strlen($value) > 64) {
+            if (!preg_match('/^.{1,64}$/us', $value)) {
                 throw new RuntimeException(t('Felder des Distinguished Name dürfen höchstens 64 Zeichen lang sein.'));
             }
         }
@@ -490,6 +542,9 @@ final class CertificateAuthority
         $cn = trim($cn);
         if ($cn !== '' && $this->classifyName($cn) !== null) {
             array_unshift($entries, $cn);
+        } elseif (preg_match('/^(?=.*[^\x00-\x7F])[^\s.]+(?:\.[^\s.]+)+$/', $cn)) {
+            // Sieht aus wie ein Hostname mit Umlauten: nicht stillschweigend aus den SANs weglassen
+            throw new RuntimeException(t('Hostnamen mit Umlauten oder Sonderzeichen bitte in Punycode-Schreibweise (xn--…) angeben: {entry}', ['entry' => $cn]));
         }
         $sans = [];
         foreach ($entries as $entry) {
@@ -522,34 +577,41 @@ final class CertificateAuthority
         if (!$constraints) {
             return;
         }
-        $permittedBlock = explode('Excluded:', $constraints)[0];
-        preg_match_all('/^\s*(DNS|IP):(\S+)/m', $permittedBlock, $matches, PREG_SET_ORDER);
-        $permitted = ['DNS' => [], 'IP' => []];
-        foreach ($matches as [, $type, $value]) {
-            $permitted[$type][] = strtolower($value);
-        }
+        [$permittedBlock, $excludedBlock] = explode('Excluded:', $constraints, 2) + [1 => ''];
+        $permitted = $this->parseConstraintBlock($permittedBlock);
+        $excluded = $this->parseConstraintBlock($excludedBlock);
         foreach ($sans as [$type, $value]) {
-            if (!$permitted[$type]) {
-                continue; // Für diesen Namenstyp gibt es keine Beschränkung
+            $matches = fn(string $constraint) => $this->matchesConstraint($type, $value, $constraint);
+            if (array_filter($excluded[$type], $matches)) {
+                throw new RuntimeException(t('„{value}“ ist durch die Namensbeschränkung der CA ausgeschlossen. Browser würden das Zertifikat ablehnen.', ['value' => $value]));
             }
-            $ok = false;
-            foreach ($permitted[$type] as $allowed) {
-                if ($type === 'DNS') {
-                    $name = preg_replace('/^\*\./', '', $value);
-                    $ok = $name === $allowed || str_ends_with($name, ".$allowed");
-                } else {
-                    [$net, $mask] = array_map('inet_pton', explode('/', $allowed, 2));
-                    $ip = inet_pton($value);
-                    $ok = strlen($ip) === strlen($net) && ($ip & $mask) === $net;
-                }
-                if ($ok) {
-                    break;
-                }
-            }
-            if (!$ok) {
+            // Ohne Eintrag für diesen Namenstyp gibt es keine Beschränkung
+            if ($permitted[$type] && !array_filter($permitted[$type], $matches)) {
                 throw new RuntimeException(t('„{value}“ liegt außerhalb der Namensbeschränkung der CA ({permitted}). Browser würden das Zertifikat ablehnen.', ['value' => $value, 'permitted' => implode(', ', $permitted[$type])]));
             }
         }
+    }
+
+    /** @return array{DNS: list<string>, IP: list<string>} */
+    private function parseConstraintBlock(string $block): array
+    {
+        $result = ['DNS' => [], 'IP' => []];
+        preg_match_all('/^\s*(DNS|IP):(\S*)/m', $block, $matches, PREG_SET_ORDER);
+        foreach ($matches as [, $type, $value]) {
+            $result[$type][] = strtolower($value);
+        }
+        return $result;
+    }
+
+    private function matchesConstraint(string $type, string $value, string $constraint): bool
+    {
+        if ($type === 'DNS') {
+            // "lan" umfasst die Domain selbst und alle Subdomains, ".lan" nur Subdomains, "" alles
+            return $constraint === '' || $value === $constraint || str_ends_with($value, '.' . ltrim($constraint, '.'));
+        }
+        [$net, $mask] = array_map('inet_pton', explode('/', $constraint, 2));
+        $ip = inet_pton($value);
+        return strlen($ip) === strlen($net) && ($ip & $mask) === ($net & $mask);
     }
 
     private function sansToStrings(array $sans): array
@@ -617,6 +679,34 @@ final class CertificateAuthority
     private function serial(): int
     {
         return random_int(1, PHP_INT_MAX);
+    }
+
+    /** Nur PEM-Text zulassen: Die OpenSSL-Funktionen würden sonst auch "file://"-Pfade auf dem Server öffnen. */
+    private function assertPem(string $pem): void
+    {
+        if (!str_contains($pem, '-----BEGIN') || str_starts_with(ltrim($pem), 'file:')) {
+            throw new RuntimeException(t('Der Inhalt ist kein gültiges PEM (-----BEGIN … fehlt).'));
+        }
+    }
+
+    /** Lehnt Schlüssel ab, mit denen Browser das fertige Zertifikat nicht akzeptieren würden. */
+    private function assertKeyUsable(OpenSSLAsymmetricKey $key): void
+    {
+        $details = openssl_pkey_get_details($key);
+        $ok = match ($details['type']) {
+            OPENSSL_KEYTYPE_RSA => $details['bits'] >= 2048,
+            OPENSSL_KEYTYPE_EC  => true,
+            default             => false,
+        };
+        if (!$ok) {
+            throw new RuntimeException(t('Der Schlüssel im CSR wird von Browsern nicht akzeptiert. Nötig ist RSA mit mindestens 2048 Bit oder ECDSA.'));
+        }
+    }
+
+    /** @return list<string> */
+    private function ids(): array
+    {
+        return array_values(preg_grep('/^[a-f0-9]{16}$/', scandir("$this->dir/certs") ?: []));
     }
 
     private function certDir(string $id): string

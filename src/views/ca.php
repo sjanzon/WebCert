@@ -18,12 +18,12 @@
             <dt>SHA-256</dt><dd><code class="fp"><?= h($ca['sha256']) ?></code></dd>
             <dt>SHA-1</dt><dd><code class="fp"><?= h($ca['sha1']) ?></code></dd>
             <?php if ($ca['constraints']): ?>
-                <dt><?= t('Beschränkt auf') ?></dt><dd><pre class="plain"><?= h(trim(str_replace(['Permitted:', 'IP:'], ['', 'IP: '], $ca['constraints']))) ?></pre></dd>
+                <dt><?= t('Beschränkt auf') ?></dt><dd><pre class="plain"><?= h(trim(preg_replace('/^\s+/m', '', str_replace(['Permitted:', 'IP:'], ['', 'IP: '], $ca['constraints'])))) ?></pre></dd>
             <?php endif ?>
         </dl>
         <p class="hint"><?= t('Vergleiche beim Installieren auf einem Gerät den angezeigten Fingerabdruck mit diesem Wert.') ?></p>
         <p class="hint"><?= t('Direkter Download-Link für Geräte (ohne Anmeldung):') ?><br>
-            <code class="selectable"><?= h((empty($_SERVER['HTTPS']) || $_SERVER['HTTPS'] === 'off' ? 'http' : 'https') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . strtok($_SERVER['REQUEST_URI'] ?? '/', '?') . url('ca-download')) ?></code></p>
+            <code class="selectable"><?= h((is_https() ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . strtok($_SERVER['REQUEST_URI'] ?? '/', '?') . url('ca-download')) ?></code></p>
     </section>
 
     <section class="card">

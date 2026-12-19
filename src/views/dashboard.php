@@ -29,6 +29,9 @@
 </section>
 
 <h2><?= t('Zertifikate') ?> <span class="count"><?= count($certs) ?></span></h2>
+<?php if ($damaged): ?>
+    <div class="alert alert-error"><?= h(t('Beschädigte Einträge im Datenordner (certs/…), die nicht angezeigt werden können: {ids}', ['ids' => implode(', ', $damaged)])) ?></div>
+<?php endif ?>
 <?php if (!$certs): ?>
     <div class="card empty"><?= t('Noch keine Zertifikate ausgestellt.') ?> <a href="<?= url('cert-new') ?>"><?= t('Das erste Zertifikat ausstellen') ?></a></div>
 <?php else: ?>
