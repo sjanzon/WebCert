@@ -1,53 +1,53 @@
 # WebCert
 
-[![Lizenz: GPL v3](https://img.shields.io/badge/Lizenz-GPLv3-blue.svg)](LICENSE)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 ![PHP ≥ 8.1](https://img.shields.io/badge/PHP-%E2%89%A5%208.1-777bb4.svg)
-![Docker](https://img.shields.io/badge/Docker-bereit-2496ed.svg)
+![Docker](https://img.shields.io/badge/Docker-ready-2496ed.svg)
 
-**Deutsch** · [English](README.en.md)
+**English** · [Deutsch](README.de.md)
 
-**Eigene Root-CA für das Heimnetz – mit Weboberfläche.**
+**Your own root CA for your home network – with a web interface.**
 
-WebCert erstellt eine private Zertifizierungsstelle (CA) und stellt damit TLS-Zertifikate für Webseiten und Geräte im Heimnetz aus: NAS, Router, Home Assistant, Proxmox, Pi-hole, interne Webseiten … Einmal das CA-Zertifikat auf allen Geräten installieren – danach gibt es keine Browser-Warnungen mehr.
+WebCert creates a private certificate authority (CA) and uses it to issue TLS certificates for websites and devices on your home network: NAS, router, Home Assistant, Proxmox, Pi-hole, internal websites … Install the CA certificate on all your devices once – and browser warnings are gone for good.
 
-Reines PHP mit der `openssl`-Erweiterung, ohne Datenbank, ohne Composer, ohne weitere Abhängigkeiten. Oberfläche auf Deutsch und Englisch.
+Plain PHP with the `openssl` extension, no database, no Composer, no other dependencies. Interface in German and English.
 
-![Übersicht mit Root-CA und ausgestellten Zertifikaten](docs/screenshots/dashboard-de.png)
+![Overview with root CA and issued certificates](docs/screenshots/dashboard-en.png)
 
 ---
 
-## Inhalt
+## Contents
 
-- [Funktionen](#funktionen)
-- [Installation mit Docker](#installation-mit-docker)
-- [Manuelle Installation](#manuelle-installation)
-- [Nutzung](#nutzung)
-- [Konfiguration](#konfiguration)
-- [Datenablage und Sicherung](#datenablage-und-sicherung)
-- [Hinweise zur Laufzeit](#hinweise-zur-laufzeit)
-- [Sicherheit](#sicherheit)
-- [Lizenz](#lizenz)
+- [Features](#features)
+- [Installation with Docker](#installation-with-docker)
+- [Manual installation](#manual-installation)
+- [Usage](#usage)
+- [Configuration](#configuration)
+- [Data storage and backup](#data-storage-and-backup)
+- [Notes on validity periods](#notes-on-validity-periods)
+- [Security](#security)
+- [License](#license)
 
-## Funktionen
+## Features
 
-- Root-CA erstellen (RSA 2048–4096 oder ECDSA P-256/P-384, 10–50 Jahre Laufzeit)
-- CA-Schlüssel optional mit Passphrase verschlüsselt (AES-256)
-- Optionale **Namensbeschränkung** (z. B. nur `*.lan`, `192.168.0.0/16`): Selbst ein gestohlener CA-Schlüssel taugt dann nicht für Angriffe auf fremde Webseiten
-- Serverzertifikate mit beliebig vielen Hostnamen, Wildcards und IP-Adressen (IPv4/IPv6)
-- Externe CSRs signieren (für Geräte, die ihren Schlüssel selbst erzeugen)
-- Downloads: `.crt`, `.key`, `fullchain.pem`, kombiniertes PEM, PKCS#12/`.p12`
-- Zertifikate erneuern
-- Vollständige, verschlüsselte Sicherung von CA und Zertifikaten mit Wiederherstellung; auch die CA allein lässt sich sichern und importieren
-- Passwort der Oberfläche und Passphrase der CA jederzeit änderbar
-- Installationsanleitung für Windows, macOS, iOS, Android, Firefox und Linux direkt in der Oberfläche
-- CA-Zertifikat ohne Anmeldung abrufbar (`?a=ca-download`), damit Geräte es direkt laden können
-- Oberfläche auf Deutsch und Englisch, weitere Sprachen leicht ergänzbar
+- Create a root CA (RSA 2048–4096 or ECDSA P-256/P-384, 10–50 years validity)
+- CA key optionally encrypted with a passphrase (AES-256)
+- Optional **name constraints** (e.g. only `*.lan`, `192.168.0.0/16`): even a stolen CA key is then useless for attacks on other websites
+- Server certificates with any number of hostnames, wildcards and IP addresses (IPv4/IPv6)
+- Sign external CSRs (for devices that generate their own key)
+- Downloads: `.crt`, `.key`, `fullchain.pem`, combined PEM, PKCS#12/`.p12`
+- Renew certificates
+- Full encrypted backup of the CA and certificates with restore; the CA alone can also be backed up and imported
+- Interface password and CA passphrase can be changed at any time
+- Installation instructions for Windows, macOS, iOS, Android, Firefox and Linux right in the interface
+- CA certificate available without login (`?a=ca-download`) so devices can fetch it directly
+- Interface in German and English, more languages easy to add
 
-## Installation mit Docker
+## Installation with Docker
 
-Das ist der einfachste Weg. Voraussetzung: [Docker](https://docs.docker.com/get-docker/) mit Compose.
+This is the easiest way. Requirement: [Docker](https://docs.docker.com/get-docker/) with Compose.
 
-### Mit Docker Compose (empfohlen)
+### With Docker Compose (recommended)
 
 ```bash
 git clone https://github.com/sjanzon/WebCert.git
@@ -55,9 +55,9 @@ cd WebCert
 docker compose up -d --build
 ```
 
-WebCert läuft danach unter **http://localhost:8080** bzw. `http://<IP-des-Servers>:8080`.
+WebCert then runs at **http://localhost:8080** or `http://<server-ip>:8080`.
 
-Die mitgelieferte [`compose.yaml`](compose.yaml):
+The included [`compose.yaml`](compose.yaml):
 
 ```yaml
 services:
@@ -79,9 +79,9 @@ volumes:
     name: webcert-data
 ```
 
-Alle Daten (CA, Zertifikate, Passwort-Hash) liegen im Volume `webcert-data` und bleiben bei Updates und Neustarts erhalten.
+All data (CA, certificates, password hash) is stored in the `webcert-data` volume and survives updates and restarts. To default the interface to English, uncomment `WEBCERT_LANG: en`.
 
-### Mit `docker run`
+### With `docker run`
 
 ```bash
 docker build -t webcert .
@@ -93,9 +93,9 @@ docker run -d --name webcert --restart unless-stopped \
   webcert
 ```
 
-### Datenordner statt Volume (Bind-Mount)
+### Data folder instead of a volume (bind mount)
 
-Wer die Daten lieber in einem Ordner auf dem Host haben möchte, ersetzt in der `compose.yaml` das Volume durch einen Pfad. Der Ordner muss dem Benutzer `www-data` (UID 33) im Container gehören:
+If you prefer to keep the data in a folder on the host, replace the volume in `compose.yaml` with a path. The folder must be owned by the `www-data` user (UID 33) inside the container:
 
 ```bash
 mkdir -p ./data && sudo chown 33:33 ./data && sudo chmod 700 ./data
@@ -106,28 +106,28 @@ mkdir -p ./data && sudo chown 33:33 ./data && sudo chmod 700 ./data
       - ./data:/data
 ```
 
-### Update
+### Updating
 
 ```bash
 git pull
 docker compose up -d --build
 ```
 
-### Docker-Volume sichern und wiederherstellen
+### Backing up and restoring the Docker volume
 
 ```bash
-# Sichern
+# Back up
 docker run --rm -v webcert-data:/data -v "$PWD":/backup alpine \
   tar czf /backup/webcert-data.tgz -C /data .
 
-# Wiederherstellen
+# Restore
 docker run --rm -v webcert-data:/data -v "$PWD":/backup alpine \
   sh -c "tar xzf /backup/webcert-data.tgz -C /data && chown -R 33:33 /data"
 ```
 
-### HTTPS vor dem Container
+### HTTPS in front of the container
 
-Der Container spricht nur HTTP. Für den Dauerbetrieb empfiehlt es sich, einen Reverse-Proxy (Caddy, nginx, Traefik …) davorzusetzen und dafür ein mit WebCert selbst ausgestelltes Zertifikat zu verwenden. Beispiel für Caddy:
+The container only speaks HTTP. For permanent use, put a reverse proxy (Caddy, nginx, Traefik …) in front of it, using a certificate issued by WebCert itself. Example for Caddy:
 
 ```caddyfile
 webcert.lan {
@@ -136,16 +136,16 @@ webcert.lan {
 }
 ```
 
-Der Proxy muss den Header `X-Forwarded-Proto` setzen, damit WebCert HTTPS erkennt (sicheres Sitzungs-Cookie, richtiger Download-Link). Caddy und Traefik tun das von selbst, bei nginx gehört `proxy_set_header X-Forwarded-Proto $scheme;` und `proxy_set_header Host $host;` in den `location`-Block.
+The proxy must set the `X-Forwarded-Proto` header so that WebCert detects HTTPS (secure session cookie, correct download link). Caddy and Traefik do this on their own; for nginx, add `proxy_set_header X-Forwarded-Proto $scheme;` and `proxy_set_header Host $host;` to the `location` block.
 
-## Manuelle Installation
+## Manual installation
 
-### Voraussetzungen
+### Requirements
 
-- PHP **8.1 oder neuer** mit der Erweiterung `openssl` (unter Windows in der `php.ini` `extension=openssl` aktivieren)
-- Ein Webserver (Apache, nginx, Caddy …) oder für einen ersten Test der eingebaute PHP-Server
+- PHP **8.1 or newer** with the `openssl` extension (on Windows, enable `extension=openssl` in `php.ini`)
+- A web server (Apache, nginx, Caddy …) or, for a first test, PHP's built-in server
 
-### Schnelltest
+### Quick test
 
 ```bash
 git clone https://github.com/sjanzon/WebCert.git
@@ -153,20 +153,20 @@ cd WebCert
 php -S 0.0.0.0:8080 -t public
 ```
 
-Danach http://localhost:8080 aufrufen. Der eingebaute Server ist nur zum Ausprobieren gedacht.
+Then open http://localhost:8080. The built-in server is meant for trying things out only.
 
-### Dauerbetrieb mit Apache oder nginx
+### Permanent use with Apache or nginx
 
-**Wichtig:** Das Document Root muss auf den Ordner **`public/`** zeigen – niemals auf das Projektverzeichnis. Nur so bleiben `src/` und `data/` (mit den privaten Schlüsseln!) unerreichbar.
+**Important:** the document root must point to the **`public/`** folder – never to the project directory. Only then do `src/` and `data/` (containing the private keys!) stay unreachable.
 
-Der Webserver-Benutzer braucht Schreibrechte auf `data/`:
+The web server user needs write access to `data/`:
 
 ```bash
 mkdir -p data && sudo chown www-data:www-data data && sudo chmod 700 data
 ```
 
 <details>
-<summary>Apache – virtueller Host</summary>
+<summary>Apache – virtual host</summary>
 
 ```apache
 <VirtualHost *:80>
@@ -181,7 +181,7 @@ mkdir -p data && sudo chown www-data:www-data data && sudo chmod 700 data
 </details>
 
 <details>
-<summary>nginx mit PHP-FPM</summary>
+<summary>nginx with PHP-FPM</summary>
 
 ```nginx
 server {
@@ -206,133 +206,133 @@ server {
 <details>
 <summary>Laragon / XAMPP (Windows)</summary>
 
-Projekt in das `www`- bzw. `htdocs`-Verzeichnis legen und das Document Root des virtuellen Hosts auf `WebCert/public` setzen. Sicherstellen, dass in der `php.ini` `extension=openssl` aktiv ist.
+Place the project in the `www` or `htdocs` directory and set the virtual host's document root to `WebCert/public`. Make sure `extension=openssl` is enabled in `php.ini`.
 </details>
 
-## Nutzung
+## Usage
 
-### 1. Ersteinrichtung
+### 1. Initial setup
 
-Beim ersten Aufruf legst du ein **Passwort für die Oberfläche** fest (mindestens 8 Zeichen). Wer Zugriff auf WebCert hat, kann Zertifikate ausstellen, denen alle deine Geräte vertrauen – also ein starkes Passwort wählen.
+On first access you set a **password for the interface** (at least 8 characters). Anyone with access to WebCert can issue certificates that all your devices trust – so choose a strong password.
 
-### 2. Root-CA erstellen
+### 2. Create the root CA
 
-Unter **Root-CA erstellen**:
+Under **Create root CA**:
 
-- **Name** der CA, z. B. „Heimnetz Root CA“
-- **Laufzeit**: 10–50 Jahre. Die CA-Laufzeit begrenzt auch die Laufzeit aller ausgestellten Zertifikate.
-- **Schlüssel**: empfohlen RSA 4096 oder ECDSA P-384
-- **Passphrase** (empfohlen): Der CA-Schlüssel wird verschlüsselt gespeichert und die Passphrase bei jeder Ausstellung abgefragt. **Geht die Passphrase verloren, lassen sich keine Zertifikate mehr ausstellen.**
-- **Namensbeschränkung** (optional, empfohlen): z. B. `lan`, `home.arpa`, `fritz.box`, `192.168.0.0/16`. Die CA kann dann nur Zertifikate für diese Domains und Netze ausstellen. Lässt sich später nicht ändern.
+- **Name** of the CA, e.g. "Home Network Root CA"
+- **Validity**: 10–50 years. The CA's validity also limits the validity of all certificates it issues.
+- **Key**: RSA 4096 or ECDSA P-384 recommended
+- **Passphrase** (recommended): the CA key is stored encrypted and the passphrase is requested every time you issue a certificate. **If the passphrase is lost, no more certificates can be issued.**
+- **Name constraints** (optional, recommended): e.g. `lan`, `home.arpa`, `fritz.box`, `192.168.0.0/16`. The CA can then only issue certificates for these domains and networks. Cannot be changed later.
 
-Alternativ lässt sich eine bestehende CA importieren, z. B. aus einer WebCert-Sicherung.
+Alternatively, you can import an existing CA, e.g. from a WebCert backup.
 
-### 3. CA-Zertifikat auf den Geräten installieren
+### 3. Install the CA certificate on your devices
 
-Auf der Seite **Root-CA** stehen der Download (`.crt` / `.cer`) und Schritt-für-Schritt-Anleitungen für Windows, macOS, iPhone/iPad, Android, Firefox und Linux. Der direkte Download-Link funktioniert ohne Anmeldung – praktisch, um ihn auf dem Smartphone zu öffnen:
+The **Root CA** page offers the download (`.crt` / `.cer`) and step-by-step instructions for Windows, macOS, iPhone/iPad, Android, Firefox and Linux. The direct download link works without login – handy for opening it on a smartphone:
 
 ```
-http://<webcert-adresse>/?a=ca-download
+http://<webcert-address>/?a=ca-download
 ```
 
-Vergleiche beim Installieren den angezeigten SHA-256-Fingerabdruck mit dem Wert in WebCert.
+When installing, compare the SHA-256 fingerprint shown with the value in WebCert.
 
-![Root-CA-Seite mit Fingerabdruck und Installationsanleitung](docs/screenshots/ca-de.png)
+![Root CA page with fingerprint and installation instructions](docs/screenshots/ca-en.png)
 
-### 4. Zertifikat ausstellen
+### 4. Issue a certificate
 
-Unter **Ausstellen**:
+Under **Issue**:
 
-- **Haupt-Hostname**, z. B. `nas.lan`
-- **Weitere Hostnamen / IP-Adressen**, eine pro Zeile, z. B. `nas`, `*.nas.lan`, `192.168.1.10`. Trage alle Namen ein, unter denen das Gerät aufgerufen wird – auch die IP-Adresse, wenn du per IP zugreifst.
-- **Laufzeit**: Standard 825 Tage (Maximum für Apple-Geräte, siehe [unten](#hinweise-zur-laufzeit))
-- Optional: zusätzlich für **Client-Authentifizierung** (VPN, mTLS)
+- **Primary hostname**, e.g. `nas.lan`
+- **Additional hostnames / IP addresses**, one per line, e.g. `nas`, `*.nas.lan`, `192.168.1.10`. Enter every name the device is accessed by – including the IP address if you access it by IP.
+- **Validity**: default 825 days (maximum for Apple devices, see [below](#notes-on-validity-periods))
+- Optional: also for **client authentication** (VPN, mTLS)
 
-<img src="docs/screenshots/issue-de.png" alt="Formular zum Ausstellen eines Zertifikats" width="560">
+<img src="docs/screenshots/issue-en.png" alt="Form for issuing a certificate" width="560">
 
-WebCert erzeugt Schlüssel und Zertifikat. Anschließend stehen diese Downloads bereit:
+WebCert generates the key and certificate. The following downloads are then available:
 
-| Datei | Inhalt | Typische Verwendung |
+| File | Contents | Typical use |
 |---|---|---|
-| `<name>-fullchain.pem` | Zertifikat + CA-Zertifikat | nginx `ssl_certificate`, Caddy, Traefik, Home Assistant |
-| `<name>.key` | Privater Schlüssel | nginx `ssl_certificate_key`, Apache `SSLCertificateKeyFile` |
-| `<name>.crt` | Nur das Zertifikat | Apache `SSLCertificateFile`, Geräte mit getrennter Kette |
-| `<name>-combined.pem` | Schlüssel + Zertifikat + CA | HAProxy, Pi-hole/lighttpd, manche Router |
-| `<name>.p12` | PKCS#12 mit Passwort | Windows/IIS, Synology, Java |
+| `<name>-fullchain.pem` | Certificate + CA certificate | nginx `ssl_certificate`, Caddy, Traefik, Home Assistant |
+| `<name>.key` | Private key | nginx `ssl_certificate_key`, Apache `SSLCertificateKeyFile` |
+| `<name>.crt` | Certificate only | Apache `SSLCertificateFile`, devices with a separate chain |
+| `<name>-combined.pem` | Key + certificate + CA | HAProxy, Pi-hole/lighttpd, some routers |
+| `<name>.p12` | PKCS#12 with password | Windows/IIS, Synology, Java |
 
-![Detailseite eines Zertifikats mit Downloads](docs/screenshots/certificate-de.png)
+![Certificate detail page with downloads](docs/screenshots/certificate-en.png)
 
-### 5. CSR signieren
+### 5. Sign a CSR
 
-Manche Geräte (Router, NAS, Drucker, Proxmox …) erzeugen ihren privaten Schlüssel selbst und exportieren nur einen *Certificate Signing Request*. Unter **CSR signieren** die CSR-Datei hochladen oder den PEM-Text einfügen und alle Hostnamen/IP-Adressen angeben. Der private Schlüssel verlässt das Gerät dabei nie. Der Schlüssel im CSR muss RSA mit mindestens 2048 Bit oder ECDSA sein; andere akzeptieren Browser nicht.
+Some devices (routers, NAS, printers, Proxmox …) generate their private key themselves and only export a *certificate signing request*. Under **Sign CSR**, upload the CSR file or paste the PEM text and enter all hostnames/IP addresses. The private key never leaves the device. The key in the CSR must be RSA with at least 2048 bits or ECDSA; browsers do not accept others.
 
-### 6. Erneuern und Löschen
+### 6. Renew and delete
 
-Auf der Detailseite eines Zertifikats stellt **Erneuern** ein neues Zertifikat mit denselben Namen und derselben Laufzeit aus. Das alte bleibt bestehen, bis du es löschst – so kannst du das neue in Ruhe einspielen. Zertifikate, die in 30 Tagen oder weniger ablaufen, sind in der Übersicht markiert.
+On a certificate's detail page, **Renew** issues a new certificate with the same names and the same validity. The old one stays until you delete it – so you can deploy the new one at your own pace. Certificates expiring in 30 days or less are highlighted in the overview.
 
-### 7. Passwort und Passphrase ändern
+### 7. Change password and passphrase
 
-Unter **Einstellungen** änderst du das Passwort der Oberfläche (alle anderen Browser werden dabei abgemeldet) und die Passphrase des CA-Schlüssels. Das CA-Zertifikat bleibt gleich, auf den Geräten ist nichts zu tun. Ältere Sicherungen behalten die bisherige Passphrase.
+Under **Settings** you can change the interface password (all other browsers are logged out) and the passphrase of the CA key. The CA certificate stays the same, so nothing needs to be done on your devices. Older backups keep the previous passphrase.
 
-### Sprache
+### Language
 
-Umschalten über **DE / EN** oben rechts; die Wahl wird per Cookie gespeichert.
+Switch via **DE / EN** in the top right; the choice is stored in a cookie.
 
-## Konfiguration
+## Configuration
 
-Die Konfiguration erfolgt über Umgebungsvariablen:
+Configuration is done via environment variables:
 
-| Variable | Standard | Bedeutung |
+| Variable | Default | Meaning |
 |---|---|---|
-| `WEBCERT_DATA` | `data/` im Projekt (Docker: `/data`) | Speicherort für CA, Zertifikate und Passwort-Hash |
-| `WEBCERT_LANG` | – | Standardsprache (`de`, `en`), falls im Browser noch keine gewählt wurde |
-| `TZ` | `Europe/Berlin` | Zeitzone (ein anderer Wert als `UTC` in `date.timezone` der `php.ini` hat Vorrang) |
+| `WEBCERT_DATA` | `data/` in the project (Docker: `/data`) | Storage location for CA, certificates and password hash |
+| `WEBCERT_LANG` | – | Default language (`de`, `en`) if none has been chosen in the browser yet |
+| `TZ` | `Europe/Berlin` | Time zone (a `date.timezone` value other than `UTC` in `php.ini` takes precedence) |
 
-Die Sprache wird in dieser Reihenfolge bestimmt: Auswahl im Umschalter → `WEBCERT_LANG` → Browser-Sprache → Deutsch.
+The language is determined in this order: selection in the switcher → `WEBCERT_LANG` → browser language → German.
 
-**Weitere Sprachen hinzufügen:** `src/lang/en.php` kopieren (z. B. nach `src/lang/fr.php`), `name` und Formate anpassen und die Texte übersetzen. Die Sprache erscheint automatisch im Umschalter. Schlüssel ist jeweils der deutsche Originaltext; fehlende Übersetzungen werden auf Deutsch angezeigt.
+**Adding more languages:** copy `src/lang/en.php` (e.g. to `src/lang/fr.php`), adjust `name` and the formats, and translate the texts. The language appears in the switcher automatically. Each key is the original German text; missing translations are shown in German.
 
-**Passwort vergessen?** Die Datei `auth.json` im Datenordner löschen – beim nächsten Aufruf wird ein neues Passwort festgelegt. CA und Zertifikate bleiben erhalten, bestehende Anmeldungen werden ungültig. Lösche die Datei nur, wenn gerade niemand sonst auf WebCert zugreifen kann: Wer die Seite danach zuerst aufruft, legt das neue Passwort fest.
+**Forgot your password?** Delete the `auth.json` file in the data folder – a new password is set on the next visit. The CA and certificates are kept, existing logins become invalid. Only delete the file while nobody else can reach WebCert: whoever opens the page first sets the new password.
 
-## Datenablage und Sicherung
+## Data storage and backup
 
-Alle Daten liegen im Datenordner (`data/` bzw. das Docker-Volume):
+All data lives in the data folder (`data/` or the Docker volume):
 
 ```
-auth.json            Passwort-Hash der Oberfläche
-ca/ca.crt, ca.key    Root-CA
-certs/<id>/          cert.pem, key.pem bzw. csr.pem, meta.json
+auth.json            Password hash for the interface
+ca/ca.crt, ca.key    Root CA
+certs/<id>/          cert.pem, key.pem or csr.pem, meta.json
 ```
 
-- **Vollständige Sicherung:** Unter **Root-CA → Vollständige Sicherung** lädst du CA, Zertifikate und private Schlüssel als eine verschlüsselte Datei herunter (`webcert-<datum>.tar.gz.enc`). Das Passwort der Sicherung legst du dabei fest; ohne es ist die Datei wertlos. Das Passwort der Oberfläche ist nicht enthalten.
-- **Wiederherstellen:** Bei einer Neuinstallation auf der Seite **Root-CA erstellen** unter **Vollständige Sicherung wiederherstellen** die Datei auswählen. Das geht nur, solange noch keine CA existiert.
-- **Nur die CA** lässt sich weiterhin als `*-backup.pem` sichern und importieren.
-- Alternativ den ganzen Datenordner regelmäßig sichern.
-- Die privaten Schlüssel der Serverzertifikate liegen unverschlüsselt im Datenordner. Zugriff auf den Server entsprechend schützen.
-- Der Datenordner ist per `.gitignore` und `.dockerignore` ausgeschlossen und darf **niemals** in ein Repository oder Image gelangen.
+- **Full backup:** under **Root CA → Full backup** you download the CA, certificates and private keys as one encrypted file (`webcert-<date>.tar.gz.enc`). You choose the backup password at that point; without it the file is worthless. The interface password is not included.
+- **Restore:** after a fresh installation, choose the file under **Restore a full backup** on the **Create root CA** page. This only works while no CA exists yet.
+- **The CA alone** can still be backed up and imported as `*-backup.pem`.
+- Alternatively, back up the whole data folder regularly.
+- The private keys of the server certificates are stored unencrypted in the data folder. Protect access to the server accordingly.
+- The data folder is excluded via `.gitignore` and `.dockerignore` and must **never** end up in a repository or image.
 
-Die vollständige Sicherung lässt sich im Notfall auch ohne WebCert entpacken:
+In an emergency, the full backup can also be unpacked without WebCert:
 
 ```bash
-openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -md sha256 -in webcert-<datum>.tar.gz.enc | tar xz
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -md sha256 -in webcert-<date>.tar.gz.enc | tar xz
 ```
 
-## Hinweise zur Laufzeit
+## Notes on validity periods
 
-- Apple-Geräte (iOS, iPadOS, macOS/Safari) akzeptieren TLS-Serverzertifikate nur bis **825 Tage** – auch von privaten CAs. Daher ist das der Standardwert.
-- Windows, Android, Chrome und Firefox akzeptieren bei selbst installierten CAs auch deutlich längere Laufzeiten (10 Jahre und mehr).
-- Ein Zertifikat kann nie länger gültig sein als die CA; längere Angaben werden automatisch gekürzt.
+- Apple devices (iOS, iPadOS, macOS/Safari) only accept TLS server certificates valid for up to **825 days** – even from private CAs. That is why it is the default.
+- Windows, Android, Chrome and Firefox accept much longer validity periods (10 years and more) for manually installed CAs.
+- A certificate can never be valid longer than the CA; longer values are shortened automatically.
 
-## Sicherheit
+## Security
 
-- WebCert sollte **nur im Heimnetz** erreichbar sein – niemals direkt aus dem Internet. Am besten stellst du für WebCert selbst ein Zertifikat aus und betreibst es per HTTPS.
-- Wer die Oberfläche bedienen kann, kann Zertifikate ausstellen, denen alle deine Geräte vertrauen. Starkes Passwort und CA-Passphrase verwenden, Namensbeschränkung nutzen.
-- Ein Widerruf (CRL/OCSP) ist nicht implementiert. Kompromittierte Zertifikate auf dem Server austauschen; bei kompromittierter CA die CA neu erstellen und auf allen Geräten austauschen.
+- WebCert should be reachable **only from your home network** – never directly from the internet. Ideally, issue a certificate for WebCert itself and run it over HTTPS.
+- Anyone who can use the interface can issue certificates that all your devices trust. Use a strong password and a CA passphrase, and make use of name constraints.
+- Revocation (CRL/OCSP) is not implemented. Replace compromised certificates on the server; if the CA is compromised, create a new CA and replace it on all devices.
 
-## Lizenz
+## License
 
-WebCert ist freie Software unter der [GNU General Public License v3.0](LICENSE) oder (nach deiner Wahl) einer späteren Version.
+WebCert is free software licensed under the [GNU General Public License v3.0](LICENSE) or (at your option) any later version.
 
-Du darfst das Programm nutzen, verändern und weitergeben. Wenn du eine veränderte Version weitergibst, muss sie ebenfalls unter der GPL stehen und ihr Quellcode verfügbar sein. Das Programm wird **ohne jegliche Gewährleistung** bereitgestellt – Details siehe [LICENSE](LICENSE).
+You may use, modify and distribute the program. If you distribute a modified version, it must also be licensed under the GPL and its source code must be made available. The program is provided **without any warranty** – see [LICENSE](LICENSE) for details.
 
 Copyright © 2026 Sven Janzon

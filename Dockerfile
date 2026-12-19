@@ -1,6 +1,6 @@
 FROM php:8.3-apache
 
-# Die openssl-Erweiterung ist im offiziellen PHP-Image bereits enthalten.
+# The openssl extension is already included in the official PHP image.
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public \
     WEBCERT_DATA=/data
 
@@ -15,7 +15,7 @@ ENV TZ=Europe/Berlin
 COPY --chown=www-data:www-data public/ /var/www/html/public/
 COPY --chown=www-data:www-data src/ /var/www/html/src/
 
-# CA, Zertifikate und Passwort-Hash – unbedingt als Volume persistieren
+# CA, certificates and password hash – always persist this as a volume
 VOLUME /data
 
 EXPOSE 80

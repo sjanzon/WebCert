@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 define('DATA_DIR', getenv('WEBCERT_DATA') ?: dirname(__DIR__) . '/data');
 
-// Ab PHP 8.2 meldet ini_get() ohne eigene Einstellung "UTC" statt eines leeren Werts
+// As of PHP 8.2, ini_get() returns "UTC" instead of an empty value when nothing is configured
 if (in_array(ini_get('date.timezone'), [false, '', 'UTC'], true)) {
     @date_default_timezone_set(getenv('TZ') ?: 'Europe/Berlin') || date_default_timezone_set('Europe/Berlin');
 }
@@ -11,18 +11,18 @@ if (in_array(ini_get('date.timezone'), [false, '', 'UTC'], true)) {
 require __DIR__ . '/Backup.php';
 require __DIR__ . '/CertificateAuthority.php';
 
-// Formularfelder und URL-Parameter sind immer einfache Texte; Arrays (a[]=x) verwerfen
+// Form fields and URL parameters are always plain strings; discard arrays (a[]=x)
 $_GET = array_filter($_GET, 'is_string');
 $_POST = array_filter($_POST, 'is_string');
 
-/** Auch hinter einem Reverse-Proxy erkennen. Der Header steuert nur Cookie-Flag und angezeigten Link. */
+/** Also detects HTTPS behind a reverse proxy. The header only affects the cookie flag and the displayed link. */
 function is_https(): bool
 {
     return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
         || strtolower($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
 }
 
-/** Zufallswert, mit dem die Content-Security-Policy die eigenen Inline-Skripte freigibt. */
+/** Random value the Content Security Policy uses to allow our own inline scripts. */
 function csp_nonce(): string
 {
     static $nonce = null;
@@ -42,14 +42,14 @@ session_set_cookie_params([
 ]);
 session_start();
 
-// ------------------------------------------------------------- Sprache
+// ------------------------------------------------------------- Language
 
 /*
- * Die Oberfläche ist auf Deutsch geschrieben; der deutsche Text dient zugleich als Schlüssel
- * für die Übersetzungen in src/lang/<code>.php. Fehlt eine Übersetzung, erscheint der deutsche Text.
- * Eine neue Sprache lässt sich durch Anlegen einer weiteren Datei in src/lang/ hinzufügen.
+ * The interface is written in German; the German text also serves as the key for the
+ * translations in src/lang/<code>.php. If a translation is missing, the German text is shown.
+ * To add a new language, create another file in src/lang/.
  *
- * Auswahl: Sprachumschalter (Cookie) → WEBCERT_LANG → Browser-Sprache → Deutsch.
+ * Selection: language switcher (cookie) → WEBCERT_LANG → browser language → German.
  */
 const LANG_COOKIE = 'webcert_lang';
 
@@ -77,7 +77,7 @@ function detect_language(): string
     if ($configured && isset($languages[$configured])) {
         return $configured;
     }
-    // Accept-Language, z. B. "en-US,en;q=0.9,de;q=0.8"
+    // Accept-Language, e.g. "en-US,en;q=0.9,de;q=0.8"
     $best = null;
     $bestQ = 0.0;
     foreach (explode(',', (string)($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '')) as $part) {
@@ -104,7 +104,7 @@ function lang_pack(): array
     return languages()[lang()];
 }
 
-/** Übersetzt einen (deutschen) Text; Platzhalter {name} werden durch $params ersetzt. Ergebnis ist nicht HTML-escaped. */
+/** Translates a (German) text; {name} placeholders are replaced from $params. The result is not HTML-escaped. */
 function t(string $text, array $params = []): string
 {
     $text = lang_pack()['strings'][$text] ?? $text;
@@ -114,7 +114,7 @@ function t(string $text, array $params = []): string
     return $text;
 }
 
-// Sprachwechsel per ?lang=xx: merken und ohne Parameter auf dieselbe Seite zurückleiten
+// Language switch via ?lang=xx: remember it and redirect back to the same page without the parameter
 if (isset($_GET['lang']) && is_string($_GET['lang']) && isset(languages()[$_GET['lang']])) {
     setcookie(LANG_COOKIE, $_GET['lang'], [
         'expires'  => time() + 5 * 365 * 86400,
@@ -133,7 +133,7 @@ function lang_url(string $code): string
     return '?' . http_build_query(['lang' => $code] + $_GET);
 }
 
-// ------------------------------------------------------------- Ausgabe
+// ------------------------------------------------------------- Output
 
 function h(mixed $value): string
 {
@@ -244,9 +244,9 @@ function csrf_check(): void
     }
 }
 
-// ------------------------------------------------------------- Dateien
+// ------------------------------------------------------------- Files
 
-/** Schreibt über eine temporäre Datei, damit bei Fehlern (z. B. Datenträger voll) nie halbe Dateien entstehen. */
+/** Writes via a temporary file so that errors (e.g. disk full) never leave half-written files behind. */
 function write_file(string $file, string $content): void
 {
     $tmp = "$file.tmp";
@@ -260,7 +260,7 @@ function write_file(string $file, string $content): void
     }
 }
 
-// ------------------------------------------------------------ Anmeldung
+// ------------------------------------------------------------ Login
 
 function auth_file(): string
 {
@@ -272,7 +272,7 @@ function auth_configured(): bool
     return is_file(auth_file());
 }
 
-/** Prüft ein neu gewähltes Passwort samt Wiederholung und liefert ggf. die Fehlermeldung. */
+/** Checks a newly chosen password and its repetition and returns the error message, if any. */
 function new_password_error(string $password, string $repeat): ?string
 {
     return match (true) {
@@ -289,7 +289,7 @@ function auth_set_password(string $password): void
 
 function auth_verify(string $password): bool
 {
-    // Anmeldeversuche nacheinander abarbeiten, sonst ließe sich die Wartezeit durch parallele Anfragen umgehen
+    // Process login attempts one at a time, otherwise parallel requests could bypass the delay
     $lock = @fopen(DATA_DIR . '/login.lock', 'c');
     if ($lock) {
         flock($lock, LOCK_EX);
@@ -310,7 +310,7 @@ function auth_hash(): string
     return is_array($data) ? (string)($data['hash'] ?? '') : '';
 }
 
-/** Bindet Sitzungen an das aktuelle Passwort: Wird es neu gesetzt, sind alle alten Sitzungen ungültig. */
+/** Binds sessions to the current password: when it is changed, all old sessions become invalid. */
 function session_marker(): string
 {
     return hash('sha256', auth_hash());

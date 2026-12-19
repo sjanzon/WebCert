@@ -12,12 +12,12 @@ if ($isPost) {
 try {
     $ca = new CertificateAuthority(DATA_DIR);
 } catch (RuntimeException $e) {
-    // z. B. Bind-Mount, der nicht dem Webserver-Benutzer gehört
+    // e.g. a bind mount that is not owned by the web server user
     http_response_code(500);
     render('message', ['title' => t('Fehler'), 'message' => $e->getMessage()]);
 }
 
-// Das CA-Zertifikat ist öffentlich (enthält nichts Geheimes) – so können Geräte es ohne Anmeldung laden.
+// The CA certificate is public (it contains nothing secret), so devices can download it without logging in.
 if ($action === 'ca-download') {
     if (!$ca->hasCa()) {
         http_response_code(404);
@@ -30,7 +30,7 @@ if ($action === 'ca-download') {
     send_download($ca->caCertPem(), "$name.crt", 'application/x-x509-ca-cert');
 }
 
-// ------------------------------------------------- Ersteinrichtung & Login
+// ------------------------------------------------- Initial setup & login
 
 if (!auth_configured()) {
     $error = null;
@@ -69,7 +69,7 @@ if (!logged_in()) {
     render('login', ['title' => t('Anmelden'), 'error' => $error]);
 }
 
-// ------------------------------------------------------- Angemeldet
+// ------------------------------------------------------- Logged in
 
 $error = null;
 
@@ -282,13 +282,13 @@ function uploaded_file(string $field): string
     return (string)file_get_contents($file['tmp_name']);
 }
 
-/** Liest PEM-Inhalt aus einem Datei-Upload oder – falls leer – aus einem Textfeld. */
+/** Reads PEM content from a file upload or, if empty, from a text field. */
 function uploaded_or_text(string $fileField, string $textField): string
 {
     $file = $_FILES[$fileField] ?? null;
     if ($file && $file['error'] === UPLOAD_ERR_OK && $file['size'] > 0) {
         $content = (string)file_get_contents($file['tmp_name']);
-        // DER-Dateien (binär) in PEM umwandeln
+        // Convert DER files (binary) to PEM
         if (!str_contains($content, '-----BEGIN')) {
             $label = match ($fileField) {
                 'csr_file' => 'CERTIFICATE REQUEST',

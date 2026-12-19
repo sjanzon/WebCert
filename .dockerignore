@@ -1,4 +1,4 @@
-# Niemals CA-Schlüssel oder Zertifikate ins Image kopieren
+# Never copy CA keys or certificates into the image
 data/
 .git/
 .idea/

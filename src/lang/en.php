@@ -1,5 +1,5 @@
 <?php
-// Englische Übersetzung. Schlüssel ist jeweils der deutsche Originaltext aus dem Code.
+// English translation. Each key is the original German text from the code.
 return [
     'name'      => 'English',
     'date'      => 'Y-m-d',
@@ -7,7 +7,7 @@ return [
     'decimal'   => '.',
     'thousands' => ',',
     'strings'   => [
-        // ---------------------------------------------------------- Allgemein & Navigation
+        // ---------------------------------------------------------- General & navigation
         'Hauptnavigation'  => 'Main navigation',
         'Sprache'          => 'Language',
         'Übersicht'        => 'Overview',
@@ -21,7 +21,7 @@ return [
         'Fehler'           => 'Error',
         'Ungültiges Formular-Token. Bitte die Seite neu laden.' => 'Invalid form token. Please reload the page.',
 
-        // ---------------------------------------------------------- Einrichtung & Anmeldung
+        // ---------------------------------------------------------- Setup & login
         'Einrichtung'      => 'Setup',
         'Anmelden'         => 'Log in',
         'Passwort'         => 'Password',
@@ -40,7 +40,7 @@ return [
         'läuft in {days} Tagen ab'    => 'expires in {days} days',
         'gültig'                      => 'valid',
 
-        // ---------------------------------------------------------- Übersicht
+        // ---------------------------------------------------------- Overview
         'Noch keine Root-CA' => 'No root CA yet',
         'Erstelle zuerst eine eigene Root-CA. Deren Zertifikat installierst du einmalig auf deinen Geräten – danach vertrauen sie allen Zertifikaten, die du hier ausstellst.'
             => 'First create your own root CA. You install its certificate once on your devices – after that they trust every certificate you issue here.',
@@ -59,7 +59,7 @@ return [
         'Status'           => 'Status',
         'bis'              => 'until',
 
-        // ---------------------------------------------------------- Root-CA
+        // ---------------------------------------------------------- Root CA
         'CA-Zertifikat (.crt, PEM)' => 'CA certificate (.crt, PEM)',
         'Details'          => 'Details',
         'Typ'              => 'Type',
@@ -111,7 +111,7 @@ return [
         'Die CA und alle Zertifikate wurden gelöscht.' => 'The CA and all certificates have been deleted.',
         'Bitte zuerst eine Root-CA erstellen.' => 'Please create a root CA first.',
 
-        // ---------------------------------------------------------- CA erstellen / importieren
+        // ---------------------------------------------------------- Create / import CA
         'CA erstellen' => 'Create CA',
         'Heimnetz Root CA' => 'Home Network Root CA',
         'Heimnetz' => 'Home Network',
@@ -149,13 +149,13 @@ return [
         'Die CA wurde importiert.' => 'The CA has been imported.',
         'Die Root-CA wurde erstellt. Installiere jetzt das CA-Zertifikat auf deinen Geräten.' => 'The root CA has been created. Now install the CA certificate on your devices.',
 
-        // ---------------------------------------------------------- Schlüsseltypen
+        // ---------------------------------------------------------- Key types
         'RSA 2048 Bit (maximale Kompatibilität)' => 'RSA 2048 bit (maximum compatibility)',
         'RSA 3072 Bit' => 'RSA 3072 bit',
         'RSA 4096 Bit' => 'RSA 4096 bit',
         'ECDSA P-256 (schnell, modern)' => 'ECDSA P-256 (fast, modern)',
 
-        // ---------------------------------------------------------- Zertifikat ausstellen / CSR
+        // ---------------------------------------------------------- Issue certificate / CSR
         'Für Geräte, die ihren privaten Schlüssel selbst erzeugen (Router, NAS, Drucker, Proxmox …). Lade den dort erstellten Certificate Signing Request hoch – der private Schlüssel verlässt das Gerät nie.'
             => 'For devices that generate their own private key (routers, NAS, printers, Proxmox …). Upload the certificate signing request created there – the private key never leaves the device.',
         'Erzeugt einen neuen privaten Schlüssel und ein von deiner Root-CA signiertes Zertifikat.' => 'Generates a new private key and a certificate signed by your root CA.',
@@ -188,7 +188,7 @@ return [
             => 'The validity was shortened to {days} days, because a certificate cannot be valid longer than the CA.',
         'Bitte eine Datei hochladen oder den PEM-Inhalt einfügen.' => 'Please upload a file or paste the PEM content.',
 
-        // ---------------------------------------------------------- Zertifikat
+        // ---------------------------------------------------------- Certificate
         'Zertifikat' => 'Certificate',
         '{n} Tage' => '{n} days',
         'per CSR, Schlüssel liegt nur auf dem Gerät' => 'via CSR, key exists only on the device',
@@ -218,7 +218,7 @@ return [
         'Zertifikat gelöscht.' => 'Certificate deleted.',
         'Unbekanntes Format.' => 'Unknown format.',
 
-        // ---------------------------------------------------------- Fehlermeldungen der CA
+        // ---------------------------------------------------------- CA error messages
         'Verzeichnis {dir} konnte nicht angelegt werden.' => 'Directory {dir} could not be created.',
         'Es existiert bereits eine CA.' => 'A CA already exists.',
         'Die Laufzeit der CA muss zwischen 1 und 100 Jahren liegen.' => 'The CA validity must be between 1 and 100 years.',

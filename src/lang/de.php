@@ -1,5 +1,5 @@
 <?php
-// Deutsch ist die Ausgangssprache: Die Texte stehen direkt im Code, daher sind hier keine Übersetzungen nötig.
+// German is the source language: the texts are written directly in the code, so no translations are needed here.
 return [
     'name'      => 'Deutsch',
     'date'      => 'd.m.Y',

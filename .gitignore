@@ -1,4 +1,4 @@
-# Enthält CA-Schlüssel, Zertifikate und Passwort-Hash – niemals einchecken
+# Contains CA keys, certificates and the password hash – never commit
 /data/
 
 # PhpStorm

@@ -2,12 +2,12 @@
 declare(strict_types=1);
 
 /**
- * Verschlüsseltes Archiv für die vollständige Sicherung.
+ * Encrypted archive for the full backup.
  *
- * Bewusst kein eigenes Format, sondern ein tar.gz im Format von "openssl enc". Es lässt sich also
- * auch ohne WebCert entpacken:
+ * Deliberately not a custom format but a tar.gz in the format of "openssl enc", so it can also be
+ * unpacked without WebCert:
  *
- *   openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -md sha256 -in sicherung.tar.gz.enc | tar xz
+ *   openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -md sha256 -in backup.tar.gz.enc | tar xz
  */
 final class Backup
 {
@@ -15,7 +15,7 @@ final class Backup
     private const MAGIC = 'Salted__';
     private const MAX_UNPACKED = 64 * 1024 * 1024;
 
-    /** @param array<string, string> $files Pfad => Inhalt */
+    /** @param array<string, string> $files path => content */
     public static function pack(array $files, string $password): string
     {
         $tar = '';
@@ -31,7 +31,7 @@ final class Backup
         return self::MAGIC . $salt . $encrypted;
     }
 
-    /** @return array<string, string> Pfad => Inhalt; die Pfade muss der Aufrufer prüfen */
+    /** @return array<string, string> path => content; the caller must validate the paths */
     public static function unpack(string $data, string $password): array
     {
         if (!str_starts_with($data, self::MAGIC)) {
@@ -53,7 +53,7 @@ final class Backup
         return $files;
     }
 
-    /** @return array{0: string, 1: string} Schlüssel und IV wie bei "openssl enc -pbkdf2" */
+    /** @return array{0: string, 1: string} key and IV as in "openssl enc -pbkdf2" */
     private static function derive(string $password, string $salt): array
     {
         $bytes = hash_pbkdf2('sha256', $password, $salt, self::ITERATIONS, 48, true);
