@@ -17,7 +17,7 @@
         </a>
         <?php if (logged_in()): $current = (string)($_GET['a'] ?? 'dashboard'); ?>
             <nav aria-label="<?= h(t('Hauptnavigation')) ?>">
-                <?php foreach (['dashboard' => t('Übersicht'), 'ca' => t('Root-CA'), 'cert-new' => t('Ausstellen'), 'csr-sign' => t('CSR signieren')] as $a => $label): ?>
+                <?php foreach (['dashboard' => t('Übersicht'), 'ca' => t('Root-CA'), 'cert-new' => t('Ausstellen'), 'csr-sign' => t('CSR signieren'), 'settings' => t('Einstellungen')] as $a => $label): ?>
                     <a href="<?= url($a) ?>"<?= $current === $a ? ' aria-current="page"' : '' ?>><?= h($label) ?></a>
                 <?php endforeach ?>
                 <a href="<?= url('logout') ?>" class="logout"><?= h(t('Abmelden')) ?></a>

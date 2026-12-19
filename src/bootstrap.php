@@ -8,6 +8,7 @@ if (in_array(ini_get('date.timezone'), [false, '', 'UTC'], true)) {
     @date_default_timezone_set(getenv('TZ') ?: 'Europe/Berlin') || date_default_timezone_set('Europe/Berlin');
 }
 
+require __DIR__ . '/Backup.php';
 require __DIR__ . '/CertificateAuthority.php';
 
 // Formularfelder und URL-Parameter sind immer einfache Texte; Arrays (a[]=x) verwerfen
@@ -269,6 +270,16 @@ function auth_file(): string
 function auth_configured(): bool
 {
     return is_file(auth_file());
+}
+
+/** Prüft ein neu gewähltes Passwort samt Wiederholung und liefert ggf. die Fehlermeldung. */
+function new_password_error(string $password, string $repeat): ?string
+{
+    return match (true) {
+        strlen($password) < 8 => t('Das Passwort muss mindestens 8 Zeichen lang sein.'),
+        $password !== $repeat => t('Die Passwörter stimmen nicht überein.'),
+        default               => null,
+    };
 }
 
 function auth_set_password(string $password): void

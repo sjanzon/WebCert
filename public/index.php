@@ -36,11 +36,8 @@ if (!auth_configured()) {
     $error = null;
     if ($isPost) {
         $password = (string)($_POST['password'] ?? '');
-        if (strlen($password) < 8) {
-            $error = t('Das Passwort muss mindestens 8 Zeichen lang sein.');
-        } elseif ($password !== ($_POST['password2'] ?? '')) {
-            $error = t('Die Passwörter stimmen nicht überein.');
-        } else {
+        $error = new_password_error($password, (string)($_POST['password2'] ?? ''));
+        if ($error === null) {
             try {
                 auth_set_password($password);
                 login();
@@ -94,7 +91,10 @@ try {
             if ($isPost) {
                 $old = $_POST;
                 try {
-                    if (($_POST['mode'] ?? '') === 'import') {
+                    if (($_POST['mode'] ?? '') === 'restore') {
+                        $count = $ca->restore(uploaded_file('backup_file'), (string)($_POST['backup_pass'] ?? ''));
+                        flash('success', t('Die Sicherung wurde wiederhergestellt: CA und {n} Zertifikate.', ['n' => $count]));
+                    } elseif (($_POST['mode'] ?? '') === 'import') {
                         $ca->importCa(
                             uploaded_or_text('cert_file', 'cert_pem'),
                             uploaded_or_text('key_file', 'key_pem'),
@@ -120,6 +120,53 @@ try {
             require_ca($ca);
             $name = safe_filename($ca->caInfo()['cn']);
             send_download($ca->caCertPem() . $ca->caKeyPem(), "$name-backup.pem", 'application/x-pem-file');
+
+        case 'full-backup':
+            require_ca($ca);
+            if (!$isPost) {
+                redirect('ca');
+            }
+            $password = (string)($_POST['backup_pass'] ?? '');
+            $error = new_password_error($password, (string)($_POST['backup_pass2'] ?? ''));
+            if ($error !== null) {
+                flash('error', $error);
+                redirect('ca');
+            }
+            send_download($ca->backup($password), 'webcert-' . date('Y-m-d') . '.tar.gz.enc', 'application/octet-stream');
+
+        case 'settings':
+            if ($isPost) {
+                try {
+                    if (($_POST['mode'] ?? '') === 'passphrase') {
+                        $new = (string)($_POST['passphrase'] ?? '');
+                        $remove = !empty($_POST['remove']);
+                        if ($new !== (string)($_POST['passphrase2'] ?? '')) {
+                            throw new RuntimeException(t('Die Passphrasen stimmen nicht überein.'));
+                        }
+                        if (($new === '') !== $remove) {
+                            throw new RuntimeException(t('Bitte entweder eine neue Passphrase eingeben oder das Entfernen ankreuzen.'));
+                        }
+                        $ca->changePassphrase((string)($_POST['current'] ?? ''), $new);
+                        flash('success', $remove ? t('Die Passphrase der CA wurde entfernt.') : t('Die Passphrase der CA wurde geändert.'));
+                    } else {
+                        $password = (string)($_POST['password'] ?? '');
+                        $error = new_password_error($password, (string)($_POST['password2'] ?? ''));
+                        if ($error !== null) {
+                            throw new RuntimeException($error);
+                        }
+                        if (!auth_verify((string)($_POST['current'] ?? ''))) {
+                            throw new RuntimeException(t('Das aktuelle Passwort ist falsch.'));
+                        }
+                        auth_set_password($password);
+                        login();
+                        flash('success', t('Das Passwort wurde geändert.'));
+                    }
+                    redirect('settings');
+                } catch (RuntimeException $e) {
+                    $error = $e->getMessage();
+                }
+            }
+            render('settings', ['title' => t('Einstellungen'), 'error' => $error, 'hasCa' => $ca->hasCa(), 'encrypted' => $ca->hasCa() && $ca->caKeyEncrypted()]);
 
         case 'ca-delete':
             require_ca($ca);
@@ -221,6 +268,18 @@ function require_ca(CertificateAuthority $ca): void
         flash('warn', t('Bitte zuerst eine Root-CA erstellen.'));
         redirect('ca-new');
     }
+}
+
+function uploaded_file(string $field): string
+{
+    $file = $_FILES[$field] ?? null;
+    if (in_array($file['error'] ?? null, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
+        throw new RuntimeException(t('Die Datei ist größer als vom Server erlaubt (upload_max_filesize = {max}).', ['max' => ini_get('upload_max_filesize')]));
+    }
+    if (($file['error'] ?? null) !== UPLOAD_ERR_OK || $file['size'] === 0) {
+        throw new RuntimeException(t('Bitte eine Datei auswählen.'));
+    }
+    return (string)file_get_contents($file['tmp_name']);
 }
 
 /** Liest PEM-Inhalt aus einem Datei-Upload oder – falls leer – aus einem Textfeld. */

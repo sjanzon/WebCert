@@ -36,7 +36,9 @@ Reines PHP mit der `openssl`-Erweiterung, ohne Datenbank, ohne Composer, ohne we
 - Serverzertifikate mit beliebig vielen Hostnamen, Wildcards und IP-Adressen (IPv4/IPv6)
 - Externe CSRs signieren (für Geräte, die ihren Schlüssel selbst erzeugen)
 - Downloads: `.crt`, `.key`, `fullchain.pem`, kombiniertes PEM, PKCS#12/`.p12`
-- Zertifikate erneuern, CA sichern und wieder importieren
+- Zertifikate erneuern
+- Vollständige, verschlüsselte Sicherung von CA und Zertifikaten mit Wiederherstellung; auch die CA allein lässt sich sichern und importieren
+- Passwort der Oberfläche und Passphrase der CA jederzeit änderbar
 - Installationsanleitung für Windows, macOS, iOS, Android, Firefox und Linux direkt in der Oberfläche
 - CA-Zertifikat ohne Anmeldung abrufbar (`?a=ca-download`), damit Geräte es direkt laden können
 - Oberfläche auf Deutsch und Englisch, weitere Sprachen leicht ergänzbar
@@ -268,6 +270,10 @@ Manche Geräte (Router, NAS, Drucker, Proxmox …) erzeugen ihren privaten Schl�
 
 Auf der Detailseite eines Zertifikats stellt **Erneuern** ein neues Zertifikat mit denselben Namen und derselben Laufzeit aus. Das alte bleibt bestehen, bis du es löschst – so kannst du das neue in Ruhe einspielen. Zertifikate, die in 30 Tagen oder weniger ablaufen, sind in der Übersicht markiert.
 
+### 7. Passwort und Passphrase ändern
+
+Unter **Einstellungen** änderst du das Passwort der Oberfläche (alle anderen Browser werden dabei abgemeldet) und die Passphrase des CA-Schlüssels. Das CA-Zertifikat bleibt gleich, auf den Geräten ist nichts zu tun. Ältere Sicherungen behalten die bisherige Passphrase.
+
 ### Sprache
 
 Umschalten über **DE / EN** oben rechts; die Wahl wird per Cookie gespeichert.
@@ -298,9 +304,18 @@ ca/ca.crt, ca.key    Root-CA
 certs/<id>/          cert.pem, key.pem bzw. csr.pem, meta.json
 ```
 
-- Den Datenordner regelmäßig sichern – oder in der Oberfläche unter **Root-CA → Sicherung** CA-Zertifikat und -Schlüssel als eine Datei herunterladen. Damit lässt sich die CA bei einer Neuinstallation wieder importieren.
+- **Vollständige Sicherung:** Unter **Root-CA → Vollständige Sicherung** lädst du CA, Zertifikate und private Schlüssel als eine verschlüsselte Datei herunter (`webcert-<datum>.tar.gz.enc`). Das Passwort der Sicherung legst du dabei fest; ohne es ist die Datei wertlos. Das Passwort der Oberfläche ist nicht enthalten.
+- **Wiederherstellen:** Bei einer Neuinstallation auf der Seite **Root-CA erstellen** unter **Vollständige Sicherung wiederherstellen** die Datei auswählen. Das geht nur, solange noch keine CA existiert.
+- **Nur die CA** lässt sich weiterhin als `*-backup.pem` sichern und importieren.
+- Alternativ den ganzen Datenordner regelmäßig sichern.
 - Die privaten Schlüssel der Serverzertifikate liegen unverschlüsselt im Datenordner. Zugriff auf den Server entsprechend schützen.
 - Der Datenordner ist per `.gitignore` und `.dockerignore` ausgeschlossen und darf **niemals** in ein Repository oder Image gelangen.
+
+Die vollständige Sicherung lässt sich im Notfall auch ohne WebCert entpacken:
+
+```bash
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -md sha256 -in webcert-<datum>.tar.gz.enc | tar xz
+```
 
 ## Hinweise zur Laufzeit
 

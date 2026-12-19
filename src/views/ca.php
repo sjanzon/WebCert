@@ -11,7 +11,7 @@
     <section class="card">
         <h2 class="card-title"><?= t('Details') ?></h2>
         <dl class="details">
-            <dt><?= t('Typ') ?></dt><dd><?= t('Root-CA') ?> <?= $encrypted ? '<span class="badge badge-ok">' . t('Schlüssel verschlüsselt') . '</span>' : '<span class="badge badge-warn">' . t('Schlüssel unverschlüsselt') . '</span>' ?></dd>
+            <dt><?= t('Typ') ?></dt><dd><?= t('Root-CA') ?> <?= $encrypted ? '<span class="badge badge-ok">' . t('Mit Passphrase geschützt') . '</span>' : '<span class="badge badge-warn">' . t('Ohne Passphrase') . '</span>' ?></dd>
             <dt><?= t('Gültig') ?></dt><dd><?= fmt_date($ca['validFrom']) ?> – <?= fmt_date($ca['validTo']) ?></dd>
             <dt><?= t('Schlüssel') ?></dt><dd><?= h($ca['key']) ?></dd>
             <dt><?= t('Seriennummer') ?></dt><dd><code><?= h($ca['serial']) ?></code></dd>
@@ -76,7 +76,18 @@
 </div>
 
 <section class="card">
-    <h2 class="card-title"><?= t('Sicherung') ?></h2>
+    <h2 class="card-title"><?= t('Vollständige Sicherung') ?></h2>
+    <p><?= t('Enthält die CA und alle ausgestellten Zertifikate samt privaten Schlüsseln, verschlüsselt mit einem eigenen Passwort. Zum Wiederherstellen brauchst du dieses Passwort und, falls gesetzt, weiterhin die Passphrase der CA.') ?></p>
+    <form method="post" action="<?= url('full-backup') ?>" class="inline-form">
+        <?= csrf_field() ?>
+        <input type="password" name="backup_pass" minlength="8" required placeholder="<?= h(t('Passwort für die Sicherung')) ?>" aria-label="<?= h(t('Passwort für die Sicherung')) ?>" autocomplete="new-password">
+        <input type="password" name="backup_pass2" minlength="8" required placeholder="<?= h(t('Passwort wiederholen')) ?>" aria-label="<?= h(t('Passwort wiederholen')) ?>" autocomplete="new-password">
+        <button class="btn"><?= t('Alles sichern') ?></button>
+    </form>
+</section>
+
+<section class="card">
+    <h2 class="card-title"><?= t('Nur die CA sichern') ?></h2>
     <p><?= $encrypted
             ? t('Lädt CA-Zertifikat und privaten Schlüssel (weiterhin mit deiner Passphrase verschlüsselt) als eine Datei herunter.')
             : t('Lädt CA-Zertifikat und privaten Schlüssel <strong>unverschlüsselt</strong> als eine Datei herunter.') ?>

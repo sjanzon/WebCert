@@ -36,7 +36,9 @@ Plain PHP with the `openssl` extension, no database, no Composer, no other depen
 - Server certificates with any number of hostnames, wildcards and IP addresses (IPv4/IPv6)
 - Sign external CSRs (for devices that generate their own key)
 - Downloads: `.crt`, `.key`, `fullchain.pem`, combined PEM, PKCS#12/`.p12`
-- Renew certificates, back up and re-import the CA
+- Renew certificates
+- Full encrypted backup of the CA and certificates with restore; the CA alone can also be backed up and imported
+- Interface password and CA passphrase can be changed at any time
 - Installation instructions for Windows, macOS, iOS, Android, Firefox and Linux right in the interface
 - CA certificate available without login (`?a=ca-download`) so devices can fetch it directly
 - Interface in German and English, more languages easy to add
@@ -268,6 +270,10 @@ Some devices (routers, NAS, printers, Proxmox …) generate their private key th
 
 On a certificate's detail page, **Renew** issues a new certificate with the same names and the same validity. The old one stays until you delete it – so you can deploy the new one at your own pace. Certificates expiring in 30 days or less are highlighted in the overview.
 
+### 7. Change password and passphrase
+
+Under **Settings** you can change the interface password (all other browsers are logged out) and the passphrase of the CA key. The CA certificate stays the same, so nothing needs to be done on your devices. Older backups keep the previous passphrase.
+
 ### Language
 
 Switch via **DE / EN** in the top right; the choice is stored in a cookie.
@@ -298,9 +304,18 @@ ca/ca.crt, ca.key    Root CA
 certs/<id>/          cert.pem, key.pem or csr.pem, meta.json
 ```
 
-- Back up the data folder regularly – or download the CA certificate and key as a single file in the interface under **Root CA → Backup**. This lets you re-import the CA after a fresh installation.
+- **Full backup:** under **Root CA → Full backup** you download the CA, certificates and private keys as one encrypted file (`webcert-<date>.tar.gz.enc`). You choose the backup password at that point; without it the file is worthless. The interface password is not included.
+- **Restore:** after a fresh installation, choose the file under **Restore a full backup** on the **Create root CA** page. This only works while no CA exists yet.
+- **The CA alone** can still be backed up and imported as `*-backup.pem`.
+- Alternatively, back up the whole data folder regularly.
 - The private keys of the server certificates are stored unencrypted in the data folder. Protect access to the server accordingly.
 - The data folder is excluded via `.gitignore` and `.dockerignore` and must **never** end up in a repository or image.
+
+In an emergency, the full backup can also be unpacked without WebCert:
+
+```bash
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -md sha256 -in webcert-<date>.tar.gz.enc | tar xz
+```
 
 ## Notes on validity periods
 

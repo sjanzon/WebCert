@@ -151,6 +151,85 @@ final class CertificateAuthority
         $this->storeCa($normalized, $this->exportKey($key, $pass));
     }
 
+    /** Verschlüsselt den CA-Schlüssel mit einer neuen Passphrase; leer = unverschlüsselt speichern. */
+    public function changePassphrase(string $current, string $new): void
+    {
+        $keyPem = $this->exportKey($this->caKey($current), $new);
+        // Erst ersetzen, wenn der neu geschriebene Schlüssel nachweislich lesbar ist und zur CA passt
+        $check = openssl_pkey_get_private($keyPem, $new);
+        if ($check === false || !openssl_x509_check_private_key($this->caCertPem(), $check)) {
+            throw $this->error(t('Privater Schlüssel konnte nicht exportiert werden'));
+        }
+        write_file("$this->dir/ca/ca.key", $keyPem);
+    }
+
+    /** Dateien, die zu einer vollständigen Sicherung gehören (auch die von beschädigten Einträgen). */
+    private const BACKUP_PATH = '~^(?:ca/ca\.(?:crt|key)|certs/([a-f0-9]{16})/(?:cert\.pem|key\.pem|csr\.pem|meta\.json))$~D';
+
+    /** CA samt allen Zertifikaten und Schlüsseln als verschlüsseltes Archiv. */
+    public function backup(string $password): string
+    {
+        $files = ['ca/ca.crt' => $this->caCertPem(), 'ca/ca.key' => $this->caKeyPem()];
+        foreach ($this->ids() as $id) {
+            foreach (scandir($this->certDir($id)) ?: [] as $name) {
+                $path = "certs/$id/$name";
+                if (preg_match(self::BACKUP_PATH, $path)) {
+                    $files[$path] = $this->read("$this->dir/$path");
+                }
+            }
+        }
+        return Backup::pack($files, $password);
+    }
+
+    /** Stellt eine vollständige Sicherung wieder her. Gibt die Anzahl der Zertifikate zurück. */
+    public function restore(string $archive, string $password): int
+    {
+        $this->assertNoCaFiles();
+        $files = Backup::unpack($archive, $password);
+        $certs = [];
+        foreach ($files as $path => $content) {
+            if (!preg_match(self::BACKUP_PATH, $path, $m)) {
+                throw new RuntimeException(t('Die Sicherung enthält eine unerwartete Datei: {file}', ['file' => $path]));
+            }
+            if (isset($m[1])) {
+                $certs[$m[1]][basename($path)] = $content;
+            }
+        }
+        $caCert = $files['ca/ca.crt'] ?? '';
+        $caKey = $files['ca/ca.key'] ?? '';
+        $this->assertPem($caCert);
+        $this->assertPem($caKey);
+        if (!$this->describe($caCert)['isCa']) {
+            throw new RuntimeException(t('Das Zertifikat ist kein CA-Zertifikat (basicConstraints CA:TRUE fehlt).'));
+        }
+        // Bei verschlüsseltem Schlüssel ist die Prüfung ohne Passphrase nicht möglich
+        if (!str_contains($caKey, 'ENCRYPTED') && !openssl_x509_check_private_key($caCert, $caKey)) {
+            throw new RuntimeException(t('Zertifikat und privater Schlüssel gehören nicht zusammen.'));
+        }
+
+        $created = [];
+        try {
+            foreach ($certs as $id => $contents) {
+                $path = $this->certDir((string)$id);
+                if (is_dir($path)) {
+                    continue; // vorhandene Einträge nicht überschreiben
+                }
+                if (!@mkdir($path, 0700, true)) {
+                    throw new RuntimeException(t('Verzeichnis {dir} konnte nicht angelegt werden.', ['dir' => $path]));
+                }
+                $created[] = (string)$id;
+                foreach ($contents as $name => $content) {
+                    write_file("$path/$name", $content);
+                }
+            }
+            $this->storeCa($caCert, $caKey);
+        } catch (RuntimeException $e) {
+            array_map($this->delete(...), $created);
+            throw $e;
+        }
+        return count($certs);
+    }
+
     public function deleteCa(): void
     {
         // Über die Verzeichnisse statt über all(), damit auch beschädigte Einträge verschwinden
@@ -411,18 +490,26 @@ final class CertificateAuthority
 
     private function storeCa(string $certPem, string $keyPem): void
     {
+        $this->assertNoCaFiles();
         $crt = "$this->dir/ca/ca.crt";
         $key = "$this->dir/ca/ca.key";
-        if (is_file($crt) || is_file($key)) {
-            // Fehlt nur eine der beiden Dateien, die andere auf keinen Fall überschreiben
-            throw new RuntimeException(t('Im Datenordner liegt bereits eine unvollständige CA (ca/ca.crt oder ca/ca.key). Bitte die fehlende Datei wiederherstellen oder den Rest von Hand entfernen.'));
-        }
         write_file($key, $keyPem);
         try {
             write_file($crt, $certPem);
         } catch (RuntimeException $e) {
             @unlink($key);
             throw $e;
+        }
+    }
+
+    private function assertNoCaFiles(): void
+    {
+        if ($this->hasCa()) {
+            throw new RuntimeException(t('Es existiert bereits eine CA.'));
+        }
+        if (is_file("$this->dir/ca/ca.crt") || is_file("$this->dir/ca/ca.key")) {
+            // Fehlt nur eine der beiden Dateien, die andere auf keinen Fall überschreiben
+            throw new RuntimeException(t('Im Datenordner liegt bereits eine unvollständige CA (ca/ca.crt oder ca/ca.key). Bitte die fehlende Datei wiederherstellen oder den Rest von Hand entfernen.'));
         }
     }
 

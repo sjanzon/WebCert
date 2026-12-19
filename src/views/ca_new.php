@@ -55,6 +55,19 @@
     </form>
 
     <details class="card import">
+        <summary><strong><?= t('Vollständige Sicherung wiederherstellen') ?></strong> <span class="muted">(*.tar.gz.enc)</span></summary>
+        <form method="post" enctype="multipart/form-data">
+            <?= csrf_field() ?>
+            <input type="hidden" name="mode" value="restore">
+            <div class="grid-2">
+                <label><?= t('Sicherungsdatei') ?> <input type="file" name="backup_file" accept=".enc" required></label>
+                <label><?= t('Passwort der Sicherung') ?> <input type="password" name="backup_pass" required autocomplete="off"></label>
+            </div>
+            <button class="btn"><?= t('Sicherung wiederherstellen') ?></button>
+        </form>
+    </details>
+
+    <details class="card import">
         <summary><strong><?= t('Bestehende CA importieren') ?></strong> <span class="muted"><?= t('(z. B. aus einer Sicherung)') ?></span></summary>
         <form method="post" enctype="multipart/form-data">
             <?= csrf_field() ?>
